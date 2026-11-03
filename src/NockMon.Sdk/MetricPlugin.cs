@@ -71,4 +71,7 @@ public interface IPluginContext
 
     /// <summary>Version of the running NockMon.</summary>
     Version HostVersion { get; }
+
+    /// <summary>Notifications and links opened as the user (API 1.2).</summary>
+    IHostServices Host { get; }
 }

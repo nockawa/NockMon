@@ -76,6 +76,9 @@ internal sealed partial class AlertService : Core.Agents.IAlertHost, IDisposable
     /// <summary>An alert for the in-app channel: shown on the board (UI thread).</summary>
     public event Action<AlertLogEntry>? InAppRaised;
 
+    /// <summary>The user clicked an alert's Windows notification.</summary>
+    public event Action? NotificationClicked;
+
     /// <summary>The rules changed (saved): the series they read must be sampled.</summary>
     public event Action? RulesChanged;
 
@@ -151,7 +154,7 @@ internal sealed partial class AlertService : Core.Agents.IAlertHost, IDisposable
                             AlertSeverity.Critical => TrayIcon.BalloonIcon.Error,
                             AlertSeverity.Warning => TrayIcon.BalloonIcon.Warning,
                             _ => TrayIcon.BalloonIcon.Info,
-                        });
+                        }, TrayIcon.BalloonOptions.NoSound, () => NotificationClicked?.Invoke());
                         break;
                     case AlertChannel.Sound when !throttled && sound:
                         PlaySoundW(rule.Severity switch

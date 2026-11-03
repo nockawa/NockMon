@@ -8,7 +8,7 @@ namespace NockMon.Sdk;
 public static class PluginApi
 {
     /// <summary>Major.minor of the API this host implements.</summary>
-    public static Version Version { get; } = new(1, 1);
+    public static Version Version { get; } = new(1, 2);
 }
 
 /// <summary>Widget size in board cells.</summary>
@@ -91,4 +91,7 @@ public interface IWidgetContext
 
     /// <summary>Version of the running NockMon.</summary>
     Version HostVersion { get; }
+
+    /// <summary>Notifications and links opened as the user (API 1.2).</summary>
+    IHostServices Host { get; }
 }

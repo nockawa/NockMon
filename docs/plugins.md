@@ -168,6 +168,26 @@ public sealed class WeatherMetrics : IMetricPlugin
 - A metric's history starts at its first value. A metric that stops coming is held, then dropped after the retention.
 - [HardwareSensors.NockMon](../samples/HardwareSensors.NockMon) is a complete example.
 
+### 5. Notifications and links (optional, API 1.2)
+
+`IWidgetContext.Host` and `IPluginContext.Host` (`IHostServices`, callable from any thread) give a plugin two things it
+can't do well from an elevated process:
+
+- `Notify(title, message, level)` shows a notification from NockMon's tray icon: Windows' toast notifications aren't
+  available to an elevated app. Clicking it shows NockMon. It's for events the user asked to hear about, not for
+  progress. The host drops anything beyond a few per minute per plugin, and the user can turn plugin notifications off
+  in the tray menu. Returns false when dropped.
+- `OpenUrl(uri)` opens an http or https link in the user's browser, as the user. A browser that NockMon starts itself,
+  as `Hyperlink.NavigateUri` does, runs as administrator. Use a `Hyperlink`'s `Click` instead of its `NavigateUri`:
+
+```csharp
+var link = new Hyperlink();
+link.Inlines.Add(new Run { Text = "Status page" });
+link.Click += (_, _) => context.Host.OpenUrl(new Uri("https://www.githubstatus.com"));
+```
+
+[ServiceStatus.NockMon](../samples/ServiceStatus.NockMon) notifies of status changes and opens its links this way.
+
 ## Development loop
 
 1. Build the project. The output folder now holds a `nockmon-plugin.json`: it's a loadable plugin.
@@ -260,6 +280,7 @@ A widget kind. Created once at start.
 | `string DataDirectory` | The plugin's folder for its own files. Created on first access. |
 | `DispatcherQueue Dispatcher` | The UI thread's queue, to marshal results of background work. |
 | `Version HostVersion` | Version of the running NockMon. |
+| `IHostServices Host` | Notifications and links opened as the user (API 1.2). |
 
 ### `WidgetSize`
 
@@ -291,11 +312,24 @@ legends and pickers ("RTX 4070 Ti GPU Core"), `ShortName` within its `Group` ("G
 |---|---|
 | `string DataDirectory` | The plugin's folder for its own files (shared with its widgets). |
 | `Version HostVersion` | Version of the running NockMon. |
+| `IHostServices Host` | Notifications and links opened as the user (API 1.2). |
+
+### `IHostServices` (API 1.2)
+
+Callable from any thread.
+
+| Member | Meaning |
+|---|---|
+| `bool Notify(string title, string message, NotificationLevel level = Info)` | A notification from NockMon's tray icon (title up to 63 characters, message up to 255). Clicking it shows NockMon. False when dropped: plugin notifications turned off, more than a few per minute from this plugin, or no notification area. |
+| `bool OpenUrl(Uri url)` | Opens an http or https link in the user's browser, not elevated. False for another scheme, or when the shell couldn't take it. |
+
+`NotificationLevel`: `Info`, `Warning`, `Error` (the icon beside the notification).
 
 ### `PluginApi`
 
 `PluginApi.Version`: the plugin API version the host implements (major.minor). 1.1 adds metric sources
-(`IMetricPlugin`); a 1.0 plugin loads unchanged.
+(`IMetricPlugin`), 1.2 host services (`IHostServices`: notifications, links opened as the user); plugins built for an
+earlier minor load unchanged. A plugin built against SDK 1.2 needs NockMon 1.3 or later.
 
 ## How it works
 

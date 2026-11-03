@@ -45,6 +45,21 @@ Google, AWS, Azure) patterns on products and regions (`us-east-1; eu-*`). Some p
 routinely degraded: Cloudflare lists about 300 locations, and by default counts its core services only. AWS and Google
 report incidents worldwide: give them your regions. A filtered service ignores the page's overall indicator.
 
+## Notifications
+
+Tick **Notify** next to a service, in any widget's settings, for a notification from NockMon's tray icon when its state
+changes. Clicking the notification shows NockMon.
+
+- **When:** at once when the service gets worse or recovers. When it improves but is still in trouble, the notification
+  waits until 10 minutes after the last one.
+- **Not news:** maintenance counts as operational; an unknown state notifies nothing; the first state read in a session
+  is the reference.
+- **Filter:** that of the widget it was ticked in.
+- **Turning them off:** for all plugins, untick **Plugin notifications** in NockMon's tray menu.
+
+Windows' own toast notifications aren't available to an elevated app such as NockMon: the shell shows these from the
+tray icon instead (plugin API 1.2).
+
 ## History
 
 Tick **History** next to a service, in any widget's settings, and NockMon records its state as a metric. NockMon keeps
@@ -53,7 +68,7 @@ afternoon?"). Look for the source **Sensors and plugins**, group **Service statu
 
 - **Values:** 0 operational, 1 maintenance, 2 degraded, 3 partial outage, 4 major outage. Unknown is missing.
 - **Filter:** that of the widget it was ticked in.
-- **For all widgets:** History is plugin-wide, and a recorded service is read even when no widget shows it.
+- **For all widgets:** History and Notify are plugin-wide, and a service with either is read even when no widget shows it.
 
 ## How it reads
 
@@ -65,17 +80,18 @@ afternoon?"). Look for the source **Sensors and plugins**, group **Service statu
   - https only, no cookies or credentials, and at most 2 MB per page.
   - At most 3 redirects, and no connection to loopback or link-local addresses.
   - Incident text is shown as plain text.
-  - Links go only to the page's own hosts, and open in your browser as you, not elevated (through Explorer).
+  - Links go only to the page's own hosts, and open in your browser as you, not elevated (through NockMon).
 
 ## Requirements
 
-NockMon 1.2 or later (plugin API 1.1: metric sources).
+NockMon 1.3 or later (plugin API 1.2: notifications, links opened as the user).
 
 ## Develop
 
 ```sh
 dotnet test --project samples/ServiceStatus.NockMon.Tests
-dotnet build samples/ServiceStatus.NockMon
+dotnet pack src/NockMon.Sdk -o artifacts/sdk     # until NockMon.Sdk 1.2.0 is on nuget.org
+dotnet build samples/ServiceStatus.NockMon -p:RestoreAdditionalProjectSources=$PWD/artifacts/sdk
 nockmon --plugin samples/ServiceStatus.NockMon/bin/Debug/net10.0-windows10.0.19041.0
 ```
 

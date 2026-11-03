@@ -39,6 +39,8 @@ internal sealed class PluginWidgetContext(PluginWidgetConfig config, Action? sav
     public DispatcherQueue Dispatcher { get; } = DispatcherQueue.GetForCurrentThread();
 
     public Version HostVersion => PluginRuntime.HostVersion;
+
+    public IHostServices Host => PluginHostServices.For(config.Plugin);
 }
 
 /// <summary>

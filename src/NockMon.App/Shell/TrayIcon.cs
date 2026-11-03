@@ -19,10 +19,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 
     private const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
     private const uint NIF_MESSAGE = 0x1, NIF_ICON = 0x2, NIF_TIP = 0x4, NIF_INFO = 0x10, NIF_SHOWTIP = 0x80;
-    private const uint NIIF_INFO = 0x1, NIIF_WARNING = 0x2, NIIF_ERROR = 0x3, NIIF_NOSOUND = 0x10;
-    private const uint NIN_BALLOONUSERCLICK = 0x405;
+    private const uint NIIF_INFO = 0x1, NIIF_WARNING = 0x2, NIIF_ERROR = 0x3, NIIF_NOSOUND = 0x10, NIIF_RESPECT_QUIET_TIME = 0x80;
     private const uint NOTIFYICON_VERSION_4 = 4;
-    private const uint NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401, WM_CONTEXTMENU = 0x7B, WM_NULL = 0;
+    private const uint NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401, NIN_BALLOONUSERCLICK = 0x405, WM_CONTEXTMENU = 0x7B, WM_NULL = 0;
     private const uint MSGFLT_ALLOW = 1;
     private const uint MF_STRING = 0, MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
     private const uint TPM_RIGHTBUTTON = 0x2, TPM_RETURNCMD = 0x100, TPM_BOTTOMALIGN = 0x20;
@@ -69,31 +68,52 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     /// <summary>Left click or keyboard selection.</summary>
     public event Action? Activated;
 
-    /// <summary>The last balloon was clicked.</summary>
-    public event Action? BalloonClicked;
+    /// <summary>Right click, with the screen anchor point.</summary>
+    public event Action<int, int>? MenuRequested;
 
     public enum BalloonIcon { Info, Warning, Error }
 
+    [Flags]
+    public enum BalloonOptions
+    {
+        None = 0,
+        /// <summary>No shell sound (when sound is a channel of its own).</summary>
+        NoSound = 1,
+        /// <summary>Not shown during quiet time (presentation mode, the first hour after setup).</summary>
+        RespectQuietTime = 2,
+    }
+
+    // The shell shows one notification per icon at a time: a click goes to the last one shown.
+    private Action? _balloonClicked;
+
     /// <summary>
-    /// Shows a notification from the icon (a toast in Windows 10/11, in the notification center). Works elevated, without
-    /// package identity, unlike app notifications. Silent: sound is a channel of its own.
+    /// Shows a notification from the icon (a toast in Windows 10/11, in the notification center, attributed to NockMon).
+    /// Works elevated, without package identity, unlike app notifications. Texts are cut to the shell's limits: 63
+    /// characters of title, 255 of text. <paramref name="clicked"/> runs when the user clicks it.
     /// </summary>
-    public void ShowBalloon(string title, string text, BalloonIcon icon)
+    public bool ShowBalloon(string title, string text, BalloonIcon icon, BalloonOptions options, Action? clicked)
     {
         var data = Data(NIF_INFO);
         var t = Clip(title, 63);
         t.CopyTo(new Span<char>(data.szInfoTitle, 64));
         data.szInfoTitle[t.Length] = '\0';
-        var body = Clip(text, 255);
+        var body = Clip(text.Length == 0 ? " " : text, 255); // An empty text removes the notification.
         body.CopyTo(new Span<char>(data.szInfo, 256));
         data.szInfo[body.Length] = '\0';
-        data.dwInfoFlags = NIIF_NOSOUND | icon switch
+        data.dwInfoFlags = icon switch
         {
             BalloonIcon.Warning => NIIF_WARNING,
             BalloonIcon.Error => NIIF_ERROR,
             _ => NIIF_INFO,
         };
-        Shell_NotifyIconW(NIM_MODIFY, &data);
+        if ((options & BalloonOptions.NoSound) != 0)
+            data.dwInfoFlags |= NIIF_NOSOUND;
+        if ((options & BalloonOptions.RespectQuietTime) != 0)
+            data.dwInfoFlags |= NIIF_RESPECT_QUIET_TIME;
+        if (!Shell_NotifyIconW(NIM_MODIFY, &data))
+            return false;
+        _balloonClicked = clicked;
+        return true;
     }
 
     /// <summary>At most <paramref name="max"/> chars, never splitting a surrogate pair.</summary>
@@ -104,9 +124,6 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             length--;
         return text.AsSpan(0, length);
     }
-
-    /// <summary>Right click, with the screen anchor point.</summary>
-    public event Action<int, int>? MenuRequested;
 
     /// <summary>Replaces icon and tooltip (the previous icon is destroyed).</summary>
     public void Update(nint icon, string tip)
@@ -184,7 +201,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                     if (evt is NIN_SELECT or NIN_KEYSELECT)
                         self.Activated?.Invoke();
                     else if (evt == NIN_BALLOONUSERCLICK)
-                        self.BalloonClicked?.Invoke();
+                        self._balloonClicked?.Invoke();
                     else if (evt == WM_CONTEXTMENU)
                         self.MenuRequested?.Invoke((short)(wParam & 0xFFFF), (short)((wParam >> 16) & 0xFFFF));
                     return 0;

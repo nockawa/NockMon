@@ -5,8 +5,9 @@ namespace ServiceStatus.NockMon;
 
 /// <summary>
 /// The watched services in the background, for the whole session: their states as NockMon metrics ("History" ticked in a
-/// widget's settings), so NockMon keeps their history, charts and value widgets can show them, AI agents can read them.
-/// Value: 0 operational, 1 maintenance, 2 degraded, 3 partial outage, 4 major outage; unknown is missing.
+/// widget's settings), so NockMon keeps their history, charts and value widgets can show them, AI agents can read them;
+/// and notifications when they change ("Notify"). Value: 0 operational, 1 maintenance, 2 degraded, 3 partial outage,
+/// 4 major outage; unknown is missing.
 /// </summary>
 public sealed class StatusMetricPlugin : IMetricPlugin
 {
@@ -14,7 +15,7 @@ public sealed class StatusMetricPlugin : IMetricPlugin
 
     public string DisplayName => "Service status";
 
-    public void Start(IPluginContext context) => Background.Start(context.DataDirectory);
+    public void Start(IPluginContext context) => Background.Start(context.DataDirectory, context.Host);
 
     public IReadOnlyList<PluginMetric> Metrics => Background.Metrics;
 
@@ -25,24 +26,29 @@ public sealed class StatusMetricPlugin : IMetricPlugin
 
 /// <summary>
 /// Behind <see cref="StatusMetricPlugin"/>: subscribes the poller to the watched services, and every 10 seconds turns their
-/// snapshots into metric values (read on NockMon's sampling thread: a lock and a copy).
+/// snapshots into metric values (read on NockMon's sampling thread: a lock and a copy) and notifications.
 /// </summary>
 internal static class Background
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(10);
     private static readonly Lock Gate = new();
+    private static readonly Dictionary<string, Reported> LastReported = new(StringComparer.OrdinalIgnoreCase);
     private static string? _dataDirectory;
+    private static IHostServices? _host;
     private static IDisposable? _subscription;
     private static CancellationTokenSource? _loop;
+    private static (CatalogEntry Entry, Watched Watched)[] _watched = [];
     private static (CatalogEntry Entry, StatusFilter Filter)[] _recorded = [];
     private static IReadOnlyList<PluginMetric> _metrics = [];
     private static double[] _values = [];
 
     public static IReadOnlyList<PluginMetric> Metrics => _metrics;
 
-    public static void Start(string dataDirectory)
+    public static void Start(string dataDirectory, IHostServices host)
     {
         _dataDirectory = dataDirectory;
+        _host = host;
+        StatusWidgetPlugin.Host ??= host;
         Apply(Watchlist.Load(dataDirectory));
         _loop = new CancellationTokenSource();
         var token = _loop.Token;
@@ -105,10 +111,28 @@ internal static class Background
     private static void Evaluate()
     {
         var now = DateTimeOffset.UtcNow;
+        var notices = new List<Notice>();
         lock (Gate)
         {
             for (var i = 0; i < _recorded.Length; i++)
                 _values[i] = Watchlist.Value(State(_recorded[i].Entry, _recorded[i].Filter, now).Severity);
+            foreach (var (entry, watched) in _watched.Where(w => w.Watched.Notify))
+            {
+                LastReported.TryGetValue(entry.Id, out var last);
+                if (Notifications.Decide(last, State(entry, watched.Filter, now), now, out var next) is { } notice)
+                    notices.Add(notice);
+                if (next is not null)
+                    LastReported[entry.Id] = next;
+            }
+        }
+        foreach (var notice in notices)
+        {
+            _host?.Notify(notice.Title, notice.Message, notice.Severity switch
+            {
+                Severity.MajorOutage => NotificationLevel.Error,
+                Severity.Operational => NotificationLevel.Info,
+                _ => NotificationLevel.Warning,
+            });
         }
     }
 
@@ -130,6 +154,9 @@ internal static class Background
         {
             previous = _subscription;
             _subscription = subscription;
+            _watched = resolved;
+            foreach (var id in LastReported.Keys.Where(id => !resolved.Any(r => r.Item1.Id.Equals(id, StringComparison.OrdinalIgnoreCase) && r.w.Notify)).ToList())
+                LastReported.Remove(id); // Notify ticked again later: its state then is the new reference.
             var recorded = resolved.Where(r => r.w.History).Select(r => (r.Item1, r.w.Filter)).ToArray();
             // A new list only when the recorded services change: NockMon compares references, and restarts their history.
             if (!recorded.Select(r => r.Item1.Id).SequenceEqual(_recorded.Select(r => r.Entry.Id)))

@@ -26,6 +26,7 @@ internal sealed class StatusSettingsEditor : IPluginSettingsEditor
         _context = context;
         var followed = StatusWidgetPlugin.Services(context).ToDictionary(f => f.Id, StringComparer.OrdinalIgnoreCase);
         _watched = Watchlist.Load(context.DataDirectory).ToDictionary(w => w.Id, StringComparer.OrdinalIgnoreCase);
+        StatusWidgetPlugin.Host ??= context.Host;
         foreach (var entry in Catalog.Load(context.DataDirectory))
             AddItem(entry, followed.TryGetValue(entry.Id, out var f), f?.Filter);
         _search.TextChanged += (_, _) => Filter();
@@ -37,7 +38,7 @@ internal sealed class StatusSettingsEditor : IPluginSettingsEditor
             Children =
             {
                 Heading("Services", 0),
-                Hint("Tick the services to follow. Filter: the components and regions that count (some pages list hundreds that are routinely degraded). History: NockMon records the service's state (0 operational, 1 maintenance, 2 degraded, 3 partial, 4 major outage) for charts and AI agents. History is for every widget, and keeps the service read when no widget shows it."),
+                Hint("Tick the services to follow. Filter: the components and regions that count (some pages list hundreds that are routinely degraded). History: NockMon records the service's state (0 operational, 1 maintenance, 2 degraded, 3 partial, 4 major outage) for charts and AI agents. Notify: a notification from NockMon's tray icon when it changes. History and Notify are for every widget, and keep the service read when no widget shows it."),
                 _search,
                 new ScrollViewer { Content = _list, MaxHeight = 340, Padding = new Thickness(0, 0, 12, 0) },
                 Heading("Add a status page", 10),
@@ -55,10 +56,11 @@ internal sealed class StatusSettingsEditor : IPluginSettingsEditor
         var followed = _items.Where(i => i.Box.IsChecked == true).Select(i => new StatusWidgetPlugin.Followed(i.Entry.Id, i.Filter)).ToList();
         StatusWidgetPlugin.SetServices(_context, followed);
         // Watched under this widget's filter when this widget follows the service, else under the filter it had.
-        var watched = _items.Where(i => i.History.IsChecked == true).Select(i => new Watched(
+        var watched = _items.Where(i => i.History.IsChecked == true || i.Notify.IsChecked == true).Select(i => new Watched(
             i.Entry.Id,
             i.Box.IsChecked == true || !_watched.TryGetValue(i.Entry.Id, out var w) ? i.Filter ?? i.Entry.DefaultFilter : w.Filter,
-            true)).ToList();
+            i.History.IsChecked == true,
+            i.Notify.IsChecked == true)).ToList();
         try
         {
             Background.Configure(_context.DataDirectory, watched);
@@ -149,7 +151,9 @@ internal sealed class StatusSettingsEditor : IPluginSettingsEditor
             _owner = owner;
             History = new CheckBox { Content = "History", IsChecked = watched?.History == true, MinWidth = 0, FontSize = 12, Padding = new Thickness(6, 5, 0, 0) };
             ToolTipService.SetToolTip(History, $"Record {entry.Name}'s state in NockMon's history (charts, value widgets, AI agents), for every widget. It is then read even when no widget shows it.");
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, _toggle, History, _summary } };
+            Notify = new CheckBox { Content = "Notify", IsChecked = watched?.Notify == true, MinWidth = 0, FontSize = 12, Padding = new Thickness(6, 5, 0, 0) };
+            ToolTipService.SetToolTip(Notify, $"A notification from NockMon's tray icon when {entry.Name} gets worse, or recovers. For every widget; it is then read even when no widget shows it.");
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, _toggle, History, Notify, _summary } };
             if (entry.Custom)
                 ToolTipService.SetToolTip(box, $"Added by URL: {entry.Url}");
             View = new StackPanel { Children = { row, _editor } };
@@ -170,6 +174,7 @@ internal sealed class StatusSettingsEditor : IPluginSettingsEditor
         public CatalogEntry Entry { get; }
         public CheckBox Box { get; }
         public CheckBox History { get; }
+        public CheckBox Notify { get; }
         public StackPanel View { get; }
 
         /// <summary>The widget's own filter; null: the catalog's default.</summary>

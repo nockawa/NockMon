@@ -14,7 +14,7 @@
 
     <!-- First-party: under the NockMon name (the plugin id, stored in layouts). -->
     <PackageId>NockMon.ServiceStatus</PackageId>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
     <Title>Service status</Title>
     <Authors>nockawa</Authors>
     <Description>NockMon widget: the status of the online services you follow (Claude, OpenAI, GitHub, GitLab, Cloudflare, AWS, Azure, Google Cloud, Slack and 30 more, or any Statuspage, incident.io or status.io page), from their public status pages: one icon at the smallest size, up to incidents and their latest updates. Their states can be recorded in NockMon's history.</Description>
@@ -28,12 +28,14 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- Metric sources need the plugin API 1.1: NockMon 1.2 or later. -->
-    <NockMonSdkVersion Condition="'$(NockMonSdkVersion)' == ''">1.1.0</NockMonSdkVersion>
+    <!-- Host services (notifications, links opened as the user) need the plugin API 1.2: NockMon 1.3 or later. -->
+    <NockMonSdkVersion Condition="'$(NockMonSdkVersion)' == ''">1.2.0</NockMonSdkVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- From nuget.org, as in any plugin: a ProjectReference to src/NockMon.Sdk would not import its build files. -->
+    <!-- From nuget.org, as in any plugin: a ProjectReference to src/NockMon.Sdk would not import its build files.
+         Until NockMon.Sdk 1.2.0 is published, build against a local pack: dotnet pack src/NockMon.Sdk -o <folder>, then
+         -p:RestoreAdditionalProjectSources=<folder>. -->
     <PackageReference Include="NockMon.Sdk" Version="$(NockMonSdkVersion)" PrivateAssets="all" />
   </ItemGroup>
 

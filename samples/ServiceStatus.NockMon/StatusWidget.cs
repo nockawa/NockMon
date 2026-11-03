@@ -14,6 +14,9 @@ public sealed class StatusWidgetPlugin : IWidgetPlugin
 {
     internal const string ServicesSetting = "services";
 
+    /// <summary>NockMon's services (links, notifications): the same for every widget and the background of this plugin.</summary>
+    internal static IHostServices? Host { get; set; }
+
     public string Id => "status";
     public string DisplayName => "Service status";
     public string Summary => "The status of the online services you follow (Claude, OpenAI, GitHub, GitLab, Cloudflare, AWS, Azure, Google Cloud…), from their status pages.";
@@ -34,6 +37,8 @@ public sealed class StatusWidgetPlugin : IWidgetPlugin
 
         **Add by URL:** any Atlassian Statuspage, incident.io or status.io page (most status pages), for every widget of this plugin.
 
+        **Notify:** tick it next to a service in the settings for a notification from NockMon's tray icon when the service gets worse (at once), recovers (at once), or improves while still in trouble (10 minutes after the last one at the earliest). Maintenance counts as operational; an unknown state notifies nothing. Plugin notifications can be turned off in NockMon's tray menu.
+
         **History:** tick it next to a service in the settings, and NockMon records its state as a metric (source **Sensors and plugins**, group **Service status**): 0 operational, 1 maintenance, 2 degraded, 3 partial outage, 4 major outage, missing when unknown. Chart it, or let AI agents read when a service degraded. Plugin-wide: a recorded service is read even when no widget shows it.
 
         **Sources:** each page's public API, no account, no credentials. Conditional requests where the page supports them. AWS's feed is the unofficial one behind health.aws.amazon.com; Azure's RSS lists widespread incidents only; Azure DevOps reports each service per geography.
@@ -42,7 +47,11 @@ public sealed class StatusWidgetPlugin : IWidgetPlugin
     public WidgetSize DefaultSize => new(3, 3);
     public WidgetSize MinSize => new(1, 1);
 
-    public IPluginWidget CreateWidget(IWidgetContext context) => new StatusWidget(context);
+    public IPluginWidget CreateWidget(IWidgetContext context)
+    {
+        Host ??= context.Host;
+        return new StatusWidget(context);
+    }
 
     public IPluginSettingsEditor? CreateSettingsEditor(IWidgetContext context) => new StatusSettingsEditor(context);
 

@@ -38,6 +38,9 @@ public sealed class AppSettings
     /// <summary>Where the Plugins dialog looks for plugins: NuGet V3 feeds (URLs) or folders of .nupkg files.</summary>
     public List<string> PluginSources { get; set; } = [Plugins.PluginFeeds.NuGetOrg];
 
+    /// <summary>Plugins may show notifications from the tray icon (API 1.2: a service down, a build failed…). On by default.</summary>
+    public bool PluginNotifications { get; set; } = true;
+
     /// <summary>Show prerelease versions of plugins.</summary>
     public bool PluginPrerelease { get; set; }
 
