@@ -18,6 +18,7 @@ public partial class App : Application
     private GpuProbe? _gpu;
     private DriveTemperatureSource? _drives;
     private NetworkAdapterSource? _network;
+    private DriveSpaceSource? _volumes;
 
     public App()
     {
@@ -57,13 +58,15 @@ public partial class App : Application
         var monitor = new MonitorService(_engine, DispatcherQueue.GetForCurrentThread(), settings.CpuScale);
         // Before the window: layouts referencing plugin widgets find them registered.
         Plugins.PluginRuntime.Initialize(settings.DevPluginFolders, Environment.GetCommandLineArgs());
-        // Built-in external sources (drive temperatures, network adapters), then the plugins'.
+        // Built-in external sources (drive temperatures, network adapters, volume space), then the plugins'.
         _drives = new DriveTemperatureSource();
         _drives.Start();
         _network = new NetworkAdapterSource();
         _network.Start();
-        _engine.SetExternalSources([_drives, _network, .. Plugins.PluginRuntime.MetricSources]);
-        Plugins.PluginRuntime.MetricSourcesChanged += () => _engine.SetExternalSources([_drives, _network, .. Plugins.PluginRuntime.MetricSources]);
+        _volumes = new DriveSpaceSource();
+        _volumes.Start();
+        _engine.SetExternalSources([_drives, _network, _volumes, .. Plugins.PluginRuntime.MetricSources]);
+        Plugins.PluginRuntime.MetricSourcesChanged += () => _engine.SetExternalSources([_drives, _network, _volumes, .. Plugins.PluginRuntime.MetricSources]);
 
         _window = new MainWindow(session, monitor);
         _window.Closed += (_, _) => Shutdown();
@@ -89,6 +92,7 @@ public partial class App : Application
         Plugins.PluginRuntime.DisposeMetricSources(); // After the engine: it reads them until it stops.
         _drives?.Dispose();
         _network?.Dispose();
+        _volumes?.Dispose();
         _events?.Dispose(); // Stops the kernel session: it would otherwise outlive the process.
         _gpu?.Dispose();
         _probe?.Dispose();

@@ -41,6 +41,7 @@ internal static class WidgetEditor
             ProcessEventsWidgetConfig e => BuildProcessEvents(panel, e),
             GpuEnginesWidgetConfig g => BuildGpuEngines(panel, g, context),
             FolderWidgetConfig f => BuildFolder(panel, f),
+            DriveSpaceWidgetConfig d => BuildDriveSpace(panel, d),
             PluginWidgetConfig p => BuildPlugin(panel, p),
             ObjectTypesWidgetConfig o => BuildSortedTable(panel, o.TopCount, o.SortBy, o.Descending, Docs.Of,
                 (top, sort, desc) => (o.TopCount, o.SortBy, o.Descending) = (top, sort, desc)),
@@ -272,6 +273,43 @@ internal static class WidgetEditor
             config.EnginePattern = pattern.Text.Trim();
             config.WindowSeconds = (int)((ComboBoxItem)window.SelectedItem).Tag;
             config.Columns = double.IsNaN(columns.Value) ? 0 : (int)columns.Value;
+            return null;
+        };
+    }
+
+    private static Func<string?> BuildDriveSpace(StackPanel panel, DriveSpaceWidgetConfig config)
+    {
+        // The volumes found now, by their label; the configured one stays offered when absent (a USB drive unplugged).
+        var volumes = ExternalMetricCatalog.Sources
+            .FirstOrDefault(s => s.Plugin == Core.Sampling.DriveSpaceSource.PluginId && s.Source == Core.Sampling.DriveSpaceSource.SourceId)?.Metrics
+            .Where(m => m.Id.EndsWith("/free", StringComparison.Ordinal))
+            .Select(m => (Drive: m.Id[..m.Id.IndexOf('/')], m.Group))
+            .ToList() ?? [];
+        var current = Core.Sampling.DriveSpaceSource.NormalizeDrive(config.Drive) ?? config.Drive;
+        if (!volumes.Exists(v => v.Drive == current))
+            volumes.Add((current, $"{current} (not found)"));
+        var drive = new ComboBox { Header = "Drive", MinWidth = 280 };
+        foreach (var (letter, group) in volumes)
+            drive.Items.Add(new ComboBoxItem { Content = group, Tag = letter });
+        drive.SelectedItem = drive.Items.Cast<ComboBoxItem>().First(i => (string)i.Tag == current);
+        panel.Children.Add(drive);
+        NumberBox Threshold(string header, int value) => new()
+        {
+            Header = header, Value = value, Minimum = 1, Maximum = 100,
+            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, MinWidth = 130,
+        };
+        var notice = Threshold("Yellow from (% used)", config.NoticePercent);
+        var warning = Threshold("Orange from (% used)", config.WarningPercent);
+        var critical = Threshold("Red from (% used)", config.CriticalPercent);
+        panel.Children.Add(Row(notice, warning, critical));
+        return () =>
+        {
+            int Value(NumberBox box) => double.IsNaN(box.Value) ? -1 : (int)Math.Round(box.Value);
+            var (n, w, r) = (Value(notice), Value(warning), Value(critical));
+            if (DriveSpaceWidgetConfig.CheckThresholds(n, w, r) is { } error)
+                return error;
+            config.Drive = (string)((ComboBoxItem)drive.SelectedItem).Tag;
+            (config.NoticePercent, config.WarningPercent, config.CriticalPercent) = (n, w, r);
             return null;
         };
     }

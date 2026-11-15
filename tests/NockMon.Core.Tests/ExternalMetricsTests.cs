@@ -239,3 +239,85 @@ public class DriveTemperatureTests
         Assert.All(values, v => Assert.True(v >= 0));
     }
 }
+
+public class DriveSpaceTests
+{
+    [Theory]
+    [InlineData("C:", "C:")]
+    [InlineData("c", "C:")]
+    [InlineData(@"d:\", "D:")]
+    [InlineData(" e:/ ", "E:")]
+    [InlineData("CD", null)]
+    [InlineData("1:", null)]
+    [InlineData(@"C:\Data", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void NormalizeDrive(string? input, string? expected) => Assert.Equal(expected, DriveSpaceSource.NormalizeDrive(input));
+
+    [Fact]
+    public void FormatBinary_GiBThenMiB()
+    {
+        const double MiB = 1024 * 1024, GiB = 1024 * MiB;
+        var c = System.Globalization.CultureInfo.CurrentCulture;
+        Assert.Equal(412.ToString(c) + " GiB", DriveSpaceSource.FormatBinary(412.3 * GiB));
+        Assert.Equal(12.5.ToString("0.0", c) + " GiB", DriveSpaceSource.FormatBinary(12.5 * GiB));
+        Assert.Equal(1.0.ToString("0.0", c) + " GiB", DriveSpaceSource.FormatBinary(GiB));
+        Assert.Equal(900.ToString(c) + " MiB", DriveSpaceSource.FormatBinary(900 * MiB));
+        Assert.Equal(0.0.ToString("0.0", c) + " MiB", DriveSpaceSource.FormatBinary(0));
+        Assert.Equal(16.0.ToString("0.0", c) + " TiB", DriveSpaceSource.FormatBinary(16 * 1024 * GiB));
+        Assert.Equal("–", DriveSpaceSource.FormatBinary(double.NaN));
+    }
+
+    [Fact]
+    public void Widget_RoundTripsAndReadsTheVolumeSeries()
+    {
+        var widget = new DriveSpaceWidgetConfig { Drive = "D:" };
+        var back = Assert.IsType<DriveSpaceWidgetConfig>(LayoutStore.DeserializeWidget(LayoutStore.SerializeWidget(widget)));
+        Assert.Equal("D:", back.Drive);
+        Assert.Equal(new PluginSeries("NockMon", "volumes", "D:/free"), back.Free);
+        Assert.Equal(new PluginSeries("NockMon", "volumes", "D:/total"), back.Total);
+        Assert.DoesNotContain("\"free\"", LayoutStore.SerializeWidget(widget), StringComparison.OrdinalIgnoreCase); // Derived, not stored.
+        Assert.Equal(WidgetKind.DriveSpace, WidgetCatalog.KindOf(widget));
+    }
+
+    [Fact]
+    public void Thresholds_DefaultLevels_Validation_AndRoundTrip()
+    {
+        var widget = new DriveSpaceWidgetConfig();
+        Assert.Equal([0, 1, 2, 3, 3], new[] { 0.5, 0.75, 0.9, 0.95, 1 }.Select(widget.Level));
+        Assert.Null(DriveSpaceWidgetConfig.CheckThresholds(50, 50, 100));
+        Assert.NotNull(DriveSpaceWidgetConfig.CheckThresholds(90, 75, 95)); // Not ascending.
+        Assert.NotNull(DriveSpaceWidgetConfig.CheckThresholds(0, 90, 95));
+        Assert.NotNull(DriveSpaceWidgetConfig.CheckThresholds(75, 90, 101));
+
+        widget = new DriveSpaceWidgetConfig { NoticePercent = 60, WarningPercent = 80, CriticalPercent = 98 };
+        var back = Assert.IsType<DriveSpaceWidgetConfig>(LayoutStore.DeserializeWidget(LayoutStore.SerializeWidget(widget)));
+        Assert.Equal((60, 80, 98), (back.NoticePercent, back.WarningPercent, back.CriticalPercent));
+        Assert.Equal(1, back.Level(0.79));
+        // A layout from before the setting: the defaults.
+        var old = Assert.IsType<DriveSpaceWidgetConfig>(LayoutStore.DeserializeWidget("""{ "$type": "driveSpace", "drive": "C:" }"""));
+        Assert.Equal((75, 90, 95), (old.NoticePercent, old.WarningPercent, old.CriticalPercent));
+    }
+
+    [Fact]
+    public void LiveVolumes_PublishTheSystemDrive()
+    {
+        using var source = new DriveSpaceSource();
+        source.Start();
+        for (var i = 0; i < 50 && source.Metrics.Count == 0; i++)
+            Thread.Sleep(100);
+        var drive = DriveSpaceSource.NormalizeDrive(Path.GetPathRoot(Environment.SystemDirectory))!;
+        var index = source.Metrics.ToList().FindIndex(m => m.Id == DriveSpaceSource.FreeId(drive));
+        Assert.True(index >= 0);
+        Assert.Equal(DriveSpaceSource.UsedId(drive), source.Metrics[index + 1].Id);
+        Assert.Equal(DriveSpaceSource.TotalId(drive), source.Metrics[index + 2].Id);
+        Assert.All(source.Metrics, m => Assert.Equal(MetricUnit.Bytes, m.Unit));
+        var values = new double[source.Metrics.Count];
+        Assert.True(source.TryRead(source.Metrics, values));
+        var (free, used, total) = (values[index], values[index + 1], values[index + 2]);
+        var info = new DriveInfo(drive);
+        Assert.Equal(info.TotalSize, total);
+        Assert.InRange(free, 0, total);
+        Assert.InRange(used + free, total * 0.9, total * 1.0001); // Quotas aside, free + used = capacity.
+    }
+}

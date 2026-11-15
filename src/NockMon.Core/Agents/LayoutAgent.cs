@@ -398,6 +398,13 @@ public sealed class LayoutAgent
             if (folder.ScanSeconds < (int)Folders.FolderScanner.MinInterval.TotalSeconds)
                 throw new AgentException($"scanSeconds must be at least {Folders.FolderScanner.MinInterval.TotalSeconds:0}.");
         }
+        if (widget is DriveSpaceWidgetConfig drive)
+        {
+            drive.Drive = Sampling.DriveSpaceSource.NormalizeDrive(drive.Drive)
+                ?? throw new AgentException($"drive must be a drive letter (\"C:\"), not '{drive.Drive}'.");
+            if (DriveSpaceWidgetConfig.CheckThresholds(drive.NoticePercent, drive.WarningPercent, drive.CriticalPercent) is { } error)
+                throw new AgentException($"noticePercent, warningPercent, criticalPercent: {error}");
+        }
         if (widget is PluginWidgetConfig plugin && PluginCatalog.Find(plugin) is null)
             throw new AgentException($"Plugin widget '{plugin.Plugin}/{plugin.Widget}' is not loaded (list_widget_kinds lists the available ones).");
     }

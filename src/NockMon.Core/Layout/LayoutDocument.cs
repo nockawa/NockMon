@@ -137,6 +137,7 @@ public readonly record struct GridRect(int Column, int Row, int ColumnSpan, int 
 [JsonDerivedType(typeof(ObjectTypesWidgetConfig), "objectTypes")]
 [JsonDerivedType(typeof(GpuEnginesWidgetConfig), "gpuEngines")]
 [JsonDerivedType(typeof(FolderWidgetConfig), "folder")]
+[JsonDerivedType(typeof(DriveSpaceWidgetConfig), "driveSpace")]
 [JsonDerivedType(typeof(StackWidgetConfig), "stack")]
 [JsonDerivedType(typeof(PluginWidgetConfig), "plugin")]
 public abstract class WidgetConfig
@@ -276,6 +277,35 @@ public sealed class FolderWidgetConfig : WidgetConfig
     [JsonIgnore] public Folders.FolderScope Scope => new(Path, Recursive, Include, Exclude, SizeOnDisk);
 
     public FolderSeries Series(FolderMetric metric) => new(metric, Path, Recursive, Include, Exclude, SizeOnDisk);
+}
+
+/// <summary>A volume's used and free space as a ring, the free space inside (see <see cref="Sampling.DriveSpaceSource"/>).</summary>
+public sealed class DriveSpaceWidgetConfig : WidgetConfig
+{
+    /// <summary>Used percentage from which the ring turns yellow (blue below), orange, then red; ascending, 1 to 100.</summary>
+    public int NoticePercent { get; set; } = 75;
+    public int WarningPercent { get; set; } = 90;
+    public int CriticalPercent { get; set; } = 95;
+
+    /// <summary>Null when the thresholds are valid, else why not.</summary>
+    public static string? CheckThresholds(int notice, int warning, int critical) =>
+        notice is >= 1 and <= 100 && warning is >= 1 and <= 100 && critical is >= 1 and <= 100 && notice <= warning && warning <= critical
+            ? null
+            : "Thresholds must be between 1 and 100 %, yellow ≤ orange ≤ red.";
+
+    /// <summary>The color level of a used fraction: 0 blue, 1 yellow, 2 orange, 3 red.</summary>
+    public int Level(double usedRatio) =>
+        usedRatio * 100 >= CriticalPercent ? 3 : usedRatio * 100 >= WarningPercent ? 2 : usedRatio * 100 >= NoticePercent ? 1 : 0;
+
+    /// <summary>Drive letter with its colon ("C:").</summary>
+    public string Drive { get; set; } = "C:";
+
+    [JsonIgnore] public PluginSeries Free => Series(Sampling.DriveSpaceSource.FreeId);
+    [JsonIgnore] public PluginSeries Used => Series(Sampling.DriveSpaceSource.UsedId);
+    [JsonIgnore] public PluginSeries Total => Series(Sampling.DriveSpaceSource.TotalId);
+
+    private PluginSeries Series(Func<string, string> id) =>
+        new(Sampling.DriveSpaceSource.PluginId, Sampling.DriveSpaceSource.SourceId, id(Sampling.DriveSpaceSource.NormalizeDrive(Drive) ?? Drive));
 }
 
 /// <summary>
