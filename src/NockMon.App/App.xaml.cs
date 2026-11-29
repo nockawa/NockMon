@@ -20,6 +20,9 @@ public partial class App : Application
     private NetworkAdapterSource? _network;
     private DriveSpaceSource? _volumes;
 
+    /// <summary>At most 5 survived UI errors a minute: more means a state the app won't recover from.</summary>
+    private readonly FaultBudget _uiFaults = new(5, TimeSpan.FromMinutes(1));
+
     public App()
     {
         InitializeComponent();
@@ -44,15 +47,31 @@ public partial class App : Application
         {
             LogCrash(e.Exception);
             // A plugin's own event handler or dispatcher callback (its widget calls are guarded already): the plugin is
-            // at fault, not the app's state. Anything else ends the app.
+            // at fault, not the app's state.
             if (Plugins.PluginRuntime.FindCulprit(e.Exception) is { } plugin && _window is MainWindow window)
             {
                 e.Handled = true;
                 window.ReportPluginFault(plugin, e.Exception);
                 return;
             }
+            // Anything else on the UI thread: an event handler, a dialog, a XAML or WinRT error. The monitor keeps running
+            // and says so, unless errors repeat (a broken state, not a one-off): then the app ends rather than loop.
+            if (_uiFaults.Allow() && _window is MainWindow main)
+            {
+                e.Handled = true;
+                main.ReportFault(e.Exception);
+                return;
+            }
             _events.Dispose();
         };
+        // Background work: Core reports the failures it survives (timer callbacks, scanner loops) to crash.log.
+        Core.Diagnostics.Guard.Report = (what, e) => LogCrash(new InvalidOperationException($"{what} failed (survived)", e));
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            LogCrash(e.Exception);
+            e.SetObserved();
+        };
+        Shell.CrashRestart.Register(); // A native crash (a driver's library, a plugin) is beyond any catch: Windows restarts the app.
         _gpu = new GpuProbe();
         _engine = new SamplingEngine(_probe, settings.SamplingOptions, _events, _gpu);
         var monitor = new MonitorService(_engine, DispatcherQueue.GetForCurrentThread(), settings.CpuScale);
@@ -71,6 +90,8 @@ public partial class App : Application
         _window = new MainWindow(session, monitor);
         _window.Closed += (_, _) => Shutdown();
         _window.Activate();
+        if (Shell.CrashRestart.WasRestarted && _window is MainWindow restarted)
+            restarted.ReportCrashRestart();
         _engine.Start();
     }
 

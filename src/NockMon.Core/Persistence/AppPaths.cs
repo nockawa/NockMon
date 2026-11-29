@@ -112,6 +112,8 @@ public static class AppPaths
 
     public static string Layouts => Path.Combine(Root, "Layouts");
     public static string Settings => Path.Combine(Root, "settings.json");
+    public static string Alerts => Path.Combine(Root, "alerts.json");
+    public static string AlertLog => Path.Combine(Root, "alerts-log.json");
 
     /// <summary>Write to a temp file, flushed to disk, then rename: a crash or a power loss never leaves a truncated file.</summary>
     internal static void WriteAtomically(string path, string content)

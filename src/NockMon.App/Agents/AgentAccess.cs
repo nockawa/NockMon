@@ -16,14 +16,17 @@ public sealed class AgentAccess : IDisposable
     private readonly AgentPipeServer _server;
 
     /// <param name="layoutHost">The window, for the layout tools (called on the UI thread).</param>
-    public AgentAccess(LayoutSession session, SamplingEngine engine, DispatcherQueue dispatcher, ILayoutHost layoutHost)
+    /// <param name="alertHost">The alerts, for the alert tools (called on the UI thread).</param>
+    public AgentAccess(LayoutSession session, SamplingEngine engine, DispatcherQueue dispatcher, ILayoutHost layoutHost, IAlertHost alertHost)
     {
         _session = session;
         _dispatcher = dispatcher;
         var queries = new MonitorQueries(engine, () => _session.Settings.AgentCommandLines);
-        var layouts = new LayoutTools(new LayoutAgent(session, layoutHost), new UiDispatcher(dispatcher));
+        var ui = new UiDispatcher(dispatcher);
+        var layouts = new LayoutTools(new LayoutAgent(session, layoutHost), ui);
+        var alerts = new AlertTools(engine, alertHost, ui);
         var version = Plugins.PluginRuntime.HostVersion.ToString(3);
-        _server = new AgentPipeServer(() => new MonitorTools(queries).CreateServerOptions(version, layouts));
+        _server = new AgentPipeServer(() => new MonitorTools(queries).CreateServerOptions(version, layouts, alerts));
         _server.SessionsChanged += () => _dispatcher.TryEnqueue(() => Changed?.Invoke());
         Apply();
     }

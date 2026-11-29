@@ -114,6 +114,14 @@
                 Orientation="Horizontal"
                 Spacing="8">
                 <!-- Toolbar icons: all from Fluent UI System Icons (font shipped for the tab icons), same size. -->
+                <!-- Alerts: the icon takes the critical color while an alert is firing. -->
+                <Button
+                    x:Name="AlertsButton"
+                    AutomationProperties.Name="Alerts"
+                    Click="OnAlertsClick"
+                    ToolTipService.ToolTip="Alerts: conditions on any metric, delivered in the app, as Windows notifications or sounds">
+                    <FontIcon x:Name="AlertsIcon" FontFamily="{StaticResource FluentIconsFont}" FontSize="16" Glyph="&#xF114;" />
+                </Button>
                 <Button
                     AutomationProperties.Name="Plugins"
                     Click="OnPluginsClick"
@@ -201,6 +209,11 @@
         </Grid>
 
         <StackPanel Grid.Row="1">
+            <!-- Alerts: their own bar, not overwritten by the other messages. -->
+            <InfoBar
+                x:Name="AlertInfo"
+                Margin="8,0,8,4"
+                IsOpen="False" />
             <InfoBar
                 x:Name="Info"
                 Margin="8,0,8,4"

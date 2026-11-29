@@ -257,6 +257,7 @@ public struct SystemStats
         SystemMetric.IsrRate => IsrRate,
         SystemMetric.DpcMax => DpcMaxMs,
         SystemMetric.IsrMax => IsrMaxMs,
+        SystemMetric.PhysicalTotal => PhysicalTotal,
         _ => throw new ArgumentOutOfRangeException(nameof(metric), metric, null),
     };
 }

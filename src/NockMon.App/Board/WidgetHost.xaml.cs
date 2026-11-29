@@ -41,6 +41,49 @@ public sealed partial class WidgetHost : UserControl
             UnstackButton.Visibility = Visibility.Visible;
         }
         UpdateTitle();
+        ContextRequested += OnContextRequested;
+    }
+
+    /// <summary>An alert on one of the widget's series is asked for (its right-click menu).</summary>
+    public event Action<Core.Metrics.SeriesRef>? AlertRequested;
+
+    /// <summary>The series a widget shows that an alert can watch.</summary>
+    private static IReadOnlyList<Core.Metrics.SeriesRef> AlertSources(WidgetConfig config) => config switch
+    {
+        ValueWidgetConfig v => [v.Source],
+        ChartWidgetConfig c => c.Series.Select(s => s.Source).ToList(),
+        ValueListWidgetConfig l => l.Items,
+        DriveSpaceWidgetConfig d => [d.Free],
+        _ => [],
+    };
+
+    /// <summary>Right-click outside edit mode: "Create alert…" for the series shown (the widget's own menus, process rows, come first).</summary>
+    private void OnContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if (_isEditing || e.Handled || AlertSources(Shown) is not { Count: > 0 } sources)
+            return;
+        var menu = new MenuFlyout();
+        if (sources.Count == 1)
+            menu.Items.Add(AlertItem("Create alert…", sources[0]));
+        else
+        {
+            var sub = new MenuFlyoutSubItem { Text = "Create alert on" };
+            foreach (var source in sources.Distinct())
+                sub.Items.Add(AlertItem(source.DefaultLabel, source));
+            menu.Items.Add(sub);
+        }
+        if (e.TryGetPosition(this, out var point))
+            menu.ShowAt(this, point);
+        else
+            menu.ShowAt(this);
+        e.Handled = true;
+    }
+
+    private MenuFlyoutItem AlertItem(string text, Core.Metrics.SeriesRef source)
+    {
+        var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = "\uEA8F" } };
+        item.Click += (_, _) => AlertRequested?.Invoke(source);
+        return item;
     }
 
     public WidgetConfig Config { get; }

@@ -1,3 +1,4 @@
+using NockMon.Core.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using NockMon.Core.Metrics;
@@ -21,17 +22,18 @@ public sealed partial class DriveSpaceSource : IExternalMetricSource, IDisposabl
     /// <summary>Metrics per volume, in this order: <c>{drive}/free</c>, <c>{drive}/used</c>, <c>{drive}/total</c>.</summary>
     private const int PerVolume = 3;
 
+    /// <summary>Metrics, their drives and values, published together: a reader never pairs a list with another's values.</summary>
+    private sealed record Published(IReadOnlyList<ExternalMetric> Metrics, string[] Drives, double[] Values);
+
     private readonly Lock _gate = new();
     private Timer? _timer;
+    private volatile bool _disposed;
     private int _reads;
-    private string[] _drives = [];
-    private volatile IReadOnlyList<ExternalMetric> _metrics = [];
-    private double[] _values = [];
-
+    private volatile Published _state = new([], [], []);
     public string Plugin => PluginId;
     public string Source => SourceId;
     public string DisplayName => "Volumes";
-    public IReadOnlyList<ExternalMetric> Metrics => _metrics;
+    public IReadOnlyList<ExternalMetric> Metrics => _state.Metrics;
 
     /// <summary>The metric ids of a volume ("C:").</summary>
     public static string FreeId(string drive) => $"{drive}/free";
@@ -70,51 +72,67 @@ public sealed partial class DriveSpaceSource : IExternalMetricSource, IDisposabl
     public void Start()
     {
         lock (_gate)
-            _timer ??= new Timer(_ => Poll(), null, TimeSpan.Zero, ReadInterval);
+        {
+            if (!_disposed)
+                _timer ??= new Timer(_ => Guard.Run(Poll, nameof(Poll)), null, TimeSpan.Zero, ReadInterval);
+        }
     }
 
     public bool TryRead(IReadOnlyList<ExternalMetric> metrics, Span<double> values)
     {
-        if (!ReferenceEquals(metrics, _metrics))
+        var state = _state;
+        if (!ReferenceEquals(metrics, state.Metrics))
             return false;
-        var current = _values;
-        for (var i = 0; i < values.Length && i < current.Length; i++)
-            values[i] = Volatile.Read(ref current[i]);
+        for (var i = 0; i < values.Length && i < state.Values.Length; i++)
+            values[i] = Volatile.Read(ref state.Values[i]);
         return true;
     }
 
     private void Poll()
     {
-        lock (_gate)
+        // A slow drive (a USB disk spinning up) can outlast the interval: the next tick is skipped, not queued on the lock.
+        if (!_gate.TryEnter())
+            return;
+        try
         {
-            if (_timer is null)
+            if (_disposed)
                 return;
             // A card reader without a card must fail the call, not show "There is no disk in the drive".
             SetThreadErrorMode(SEM_FAILCRITICALERRORS, out var previous);
             try
             {
-                if (_reads++ % DiscoverEvery == 0)
-                    Discover();
-                var values = _values;
-                for (var d = 0; d < _drives.Length; d++)
-                {
-                    var space = Read(_drives[d]);
-                    Volatile.Write(ref values[PerVolume * d], space?.Free ?? double.NaN);
-                    Volatile.Write(ref values[PerVolume * d + 1], space?.Used ?? double.NaN);
-                    Volatile.Write(ref values[PerVolume * d + 2], space?.Total ?? double.NaN);
-                }
+                if (_reads++ % DiscoverEvery == 0 && Discover())
+                    return; // Published with fresh values.
+                var state = _state;
+                for (var d = 0; d < state.Drives.Length; d++)
+                    Write(state.Values, d, Read(state.Drives[d]));
             }
             finally
             {
                 SetThreadErrorMode(previous, out _);
             }
         }
+        finally
+        {
+            _gate.Exit();
+        }
     }
 
-    /// <summary>Volumes worth publishing; a new metric list only when they changed (a label too).</summary>
-    private void Discover()
+    private static void Write(double[] values, int drive, (double Free, double Used, double Total)? space)
     {
-        var drives = new List<string>();
+        Volatile.Write(ref values[PerVolume * drive], space?.Free ?? double.NaN);
+        Volatile.Write(ref values[PerVolume * drive + 1], space?.Used ?? double.NaN);
+        Volatile.Write(ref values[PerVolume * drive + 2], space?.Total ?? double.NaN);
+    }
+
+    /// <summary>
+    /// Volumes worth publishing; a new list (with the values just read, never NaN placeholders) only when they changed,
+    /// a label too.
+    /// </summary>
+    /// <returns>True when a new list was published.</returns>
+    private bool Discover()
+    {
+        var found = new List<(string Drive, (double, double, double) Space)>();
         var metrics = new List<ExternalMetric>();
         var mask = GetLogicalDrives();
         for (var i = 0; i < 26; i++)
@@ -122,22 +140,37 @@ public sealed partial class DriveSpaceSource : IExternalMetricSource, IDisposabl
             if ((mask & (1u << i)) == 0)
                 continue;
             var drive = $"{(char)('A' + i)}:";
-            if (GetDriveTypeW(drive + "\\") is not (DRIVE_REMOVABLE or DRIVE_FIXED) || Read(drive) is null)
+            if (GetDriveTypeW(drive + "\\") is not (DRIVE_REMOVABLE or DRIVE_FIXED) || Read(drive) is not { } space)
                 continue;
-            var group = Label(drive) is { Length: > 0 } label ? $"{label} ({drive})" : $"Local disk ({drive})";
-            metrics.Add(new ExternalMetric(FreeId(drive), $"{drive} free space", "Free", MetricUnit.Bytes, group));
-            metrics.Add(new ExternalMetric(UsedId(drive), $"{drive} used space", "Used", MetricUnit.Bytes, group));
-            metrics.Add(new ExternalMetric(TotalId(drive), $"{drive} capacity", "Capacity", MetricUnit.Bytes, group));
-            drives.Add(drive);
+            metrics.AddRange(MetricsOf(drive, Label(drive)));
+            found.Add((drive, space));
         }
-        if (metrics.Select(m => (m.Id, m.Group)).SequenceEqual(_metrics.Select(m => (m.Id, m.Group))))
-            return;
+        var current = _state;
+        if (metrics.Select(m => (m.Id, m.Group)).SequenceEqual(current.Metrics.Select(m => (m.Id, m.Group))))
+            return false;
         var values = new double[metrics.Count];
-        Array.Fill(values, double.NaN);
-        _values = values;
-        _drives = [.. drives];
-        _metrics = metrics;
+        for (var d = 0; d < found.Count; d++)
+            Write(values, d, found[d].Space);
+        _state = new Published(metrics, [.. found.Select(f => f.Drive)], values);
+        return true;
     }
+
+    /// <summary>A volume's metrics, in <see cref="PerVolume"/> order; grouped by its label ("Windows (C:)").</summary>
+    internal static ExternalMetric[] MetricsOf(string drive, string label)
+    {
+        var group = label.Length > 0 ? $"{label} ({drive})" : $"Local disk ({drive})";
+        return
+        [
+            new(FreeId(drive), $"{drive} free space", "Free", MetricUnit.Bytes, group),
+            new(UsedId(drive), $"{drive} used space", "Used", MetricUnit.Bytes, group),
+            new(TotalId(drive), $"{drive} capacity", "Capacity", MetricUnit.Bytes, group),
+        ];
+    }
+
+    /// <summary>The volumes of a published list: (drive, label group), for pickers.</summary>
+    public static IEnumerable<(string Drive, string Group)> Volumes(IEnumerable<ExternalMetric> metrics) => metrics
+        .Where(m => m.Id.EndsWith("/free", StringComparison.Ordinal))
+        .Select(m => (m.Id[..m.Id.IndexOf('/')], m.Group));
 
     /// <summary>
     /// Free: what this user may still write (quotas included), as Explorer shows it. Used: capacity minus all free space.
@@ -155,13 +188,11 @@ public sealed partial class DriveSpaceSource : IExternalMetricSource, IDisposabl
         return GetVolumeInformationW(drive + "\\", name, MAX_PATH + 1, null, null, null, null, 0) ? new string(name) : "";
     }
 
+    /// <summary>Doesn't wait for a poll in progress (a slow drive): it ends on its own and publishes nothing more.</summary>
     public void Dispose()
     {
-        lock (_gate)
-        {
-            _timer?.Dispose();
-            _timer = null;
-        }
+        _disposed = true;
+        Interlocked.Exchange(ref _timer, null)?.Dispose();
     }
 
     private const uint DRIVE_REMOVABLE = 2, DRIVE_FIXED = 3, SEM_FAILCRITICALERRORS = 1;

@@ -11,6 +11,7 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
     <!-- First-party: under the NockMon name (the plugin id, stored in layouts). -->
     <PackageId>NockMon.HardwareSensors</PackageId>

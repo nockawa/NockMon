@@ -34,7 +34,17 @@ public sealed partial class DriveSpaceWidget : UserControl, IMonitorWidget
     private readonly SeriesData[] _all;
     private readonly CanvasControl _canvas = new();
     private readonly TextBlock _tip = new() { TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
-    private string _drive = "";
+    private readonly string _drive;
+    private readonly string _freeId;
+
+    /// <summary>What the last refresh showed: the source reads every 5 s, the widget refreshes every sample.</summary>
+    private (float Free, float Used, float Total, string? Group, bool HasData) _shown;
+
+    private string _freeText = "–";
+
+    /// <summary>Text formats for the last font size (D2D objects: kept, not created per draw).</summary>
+    private CanvasTextFormat? _format, _small;
+    private float _formatSize = -1;
 
     public DriveSpaceWidget(DriveSpaceWidgetConfig config, MonitorService monitor)
     {
@@ -45,6 +55,7 @@ public sealed partial class DriveSpaceWidget : UserControl, IMonitorWidget
         _total = new SeriesData(config.Total, "Capacity", Normal);
         _all = [_free, _used, _total];
         _drive = DriveSpaceSource.NormalizeDrive(config.Drive) ?? config.Drive;
+        _freeId = DriveSpaceSource.FreeId(_drive);
 
         Content = new Grid { Padding = new Thickness(6, 0, 6, 6), Children = { _canvas } };
         Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent); // Hover and double-click anywhere.
@@ -55,7 +66,13 @@ public sealed partial class DriveSpaceWidget : UserControl, IMonitorWidget
             e.Handled = true; // The board would toggle compact mode too.
             OpenDrive();
         };
-        Unloaded += (_, _) => _canvas.RemoveFromVisualTree();
+        Unloaded += (_, _) =>
+        {
+            _canvas.RemoveFromVisualTree();
+            _format?.Dispose();
+            _small?.Dispose();
+            (_format, _small, _formatSize) = (null, null, -1);
+        };
         ActualThemeChanged += (_, _) => _canvas.Invalidate();
     }
 
@@ -70,7 +87,13 @@ public sealed partial class DriveSpaceWidget : UserControl, IMonitorWidget
     public void Refresh()
     {
         SeriesData.ReadAll(_monitor, _all, TimeSpan.Zero); // Latest values: the window's minimum.
-        var group = ExternalMetricCatalog.Find(DriveSpaceSource.PluginId, DriveSpaceSource.SourceId, DriveSpaceSource.FreeId(_drive))?.Group ?? _drive;
+        var group = ExternalMetricCatalog.Find(DriveSpaceSource.PluginId, DriveSpaceSource.SourceId, _freeId)?.Group;
+        var shown = (_free.Latest, _used.Latest, _total.Latest, group, HasData);
+        if (shown.Equals(_shown))
+            return; // Unchanged: no text, no tooltip, no redraw.
+        _shown = shown;
+        group ??= _drive;
+        _freeText = HasData ? DriveSpaceSource.FormatBinary(_free.Latest) : "–";
         if (!HasData)
             _tip.Text = $"{group}\nNot found: no local volume with this drive letter, or no media in it.";
         else
@@ -121,27 +144,40 @@ public sealed partial class DriveSpaceWidget : UserControl, IMonitorWidget
         var inner = outer - 2 * thickness;
         if (inner < TextMinDiameter)
             return;
-        var text = hasData ? DriveSpaceSource.FormatBinary(_free.Latest) : "–";
+        var text = _freeText;
         var caption = inner >= CaptionMinDiameter;
         // Fits the inner circle: ~0.55 em per character over 80 % of its width, a quarter of its height at most.
         var size = Math.Min(inner * 0.24f, inner * 0.8f / (0.55f * Math.Max(text.Length, 4)));
-        using var format = new CanvasTextFormat
-        {
-            FontFamily = "Segoe UI", FontSize = size, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            HorizontalAlignment = CanvasHorizontalAlignment.Center, VerticalAlignment = CanvasVerticalAlignment.Center,
-            WordWrapping = CanvasWordWrapping.NoWrap,
-        };
+        var (format, small) = Formats(size);
         var line = new Windows.Foundation.Rect(center.X - inner / 2, center.Y - size * 0.75f - (caption ? size * 0.3f : 0), inner, size * 1.5f);
-        ds.DrawText(text, line, Palette.Text(theme), format);
+        TextLayouts.Draw(ds, text, line, Palette.Text(theme), format);
         if (!caption || !hasData)
             return;
-        using var small = new CanvasTextFormat
+        TextLayouts.Draw(ds, "free", new Windows.Foundation.Rect(line.X, line.Bottom - size * 0.2f, inner, size), Palette.SubtleText(theme), small);
+    }
+
+    /// <summary>The value's format and the caption's, recreated only when the size changes (resize, longer text).</summary>
+    private (CanvasTextFormat Value, CanvasTextFormat Caption) Formats(float size)
+    {
+        if (_format is null || _small is null || Math.Abs(size - _formatSize) > 0.01f)
         {
-            FontFamily = "Segoe UI", FontSize = Math.Max(10, size * 0.5f),
-            HorizontalAlignment = CanvasHorizontalAlignment.Center, VerticalAlignment = CanvasVerticalAlignment.Top,
-            WordWrapping = CanvasWordWrapping.NoWrap,
-        };
-        ds.DrawText("free", new Windows.Foundation.Rect(line.X, line.Bottom - size * 0.2f, inner, size), Palette.SubtleText(theme), small);
+            _format?.Dispose();
+            _small?.Dispose();
+            _format = new CanvasTextFormat
+            {
+                FontFamily = "Segoe UI", FontSize = size, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                HorizontalAlignment = CanvasHorizontalAlignment.Center, VerticalAlignment = CanvasVerticalAlignment.Center,
+                WordWrapping = CanvasWordWrapping.NoWrap,
+            };
+            _small = new CanvasTextFormat
+            {
+                FontFamily = "Segoe UI", FontSize = Math.Max(10, size * 0.5f),
+                HorizontalAlignment = CanvasHorizontalAlignment.Center, VerticalAlignment = CanvasVerticalAlignment.Top,
+                WordWrapping = CanvasWordWrapping.NoWrap,
+            };
+            _formatSize = size;
+        }
+        return (_format, _small);
     }
 
     private void OpenDrive()

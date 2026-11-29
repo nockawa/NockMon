@@ -141,7 +141,24 @@ public sealed class FolderScanner : IDisposable
         }
     }
 
+    /// <summary>The thread's root: an unexpected failure (a watcher, a scan) is reported and the loop resumes, never the app's end.</summary>
     private void Run()
+    {
+        while (!_disposed)
+        {
+            try
+            {
+                Loop();
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Guard.Failed("Folder scanner", e);
+                _wake.WaitOne(1000); // No tight loop on a persistent failure.
+            }
+        }
+    }
+
+    private void Loop()
     {
         while (!_disposed)
         {

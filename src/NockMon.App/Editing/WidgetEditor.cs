@@ -281,10 +281,9 @@ internal static class WidgetEditor
     {
         // The volumes found now, by their label; the configured one stays offered when absent (a USB drive unplugged).
         var volumes = ExternalMetricCatalog.Sources
-            .FirstOrDefault(s => s.Plugin == Core.Sampling.DriveSpaceSource.PluginId && s.Source == Core.Sampling.DriveSpaceSource.SourceId)?.Metrics
-            .Where(m => m.Id.EndsWith("/free", StringComparison.Ordinal))
-            .Select(m => (Drive: m.Id[..m.Id.IndexOf('/')], m.Group))
-            .ToList() ?? [];
+            .FirstOrDefault(s => s.Plugin == Core.Sampling.DriveSpaceSource.PluginId && s.Source == Core.Sampling.DriveSpaceSource.SourceId) is { } source
+            ? Core.Sampling.DriveSpaceSource.Volumes(source.Metrics).ToList()
+            : [];
         var current = Core.Sampling.DriveSpaceSource.NormalizeDrive(config.Drive) ?? config.Drive;
         if (!volumes.Exists(v => v.Drive == current))
             volumes.Add((current, $"{current} (not found)"));

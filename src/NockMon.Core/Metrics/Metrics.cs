@@ -148,6 +148,9 @@ public enum SystemMetric
     /// <summary>Longest single DPC in the interval: what causes audio dropouts and stutter.</summary>
     DpcMax,
     IsrMax,
+
+    /// <summary>Installed RAM usable by Windows (appended: history slots are indexed by value).</summary>
+    PhysicalTotal,
 }
 
 public enum CoreMetric
@@ -312,6 +315,7 @@ public static class MetricCatalog
         SystemMetric.IsrRate => new("ISRs", "ISR/s", MetricUnit.PerSecond, true),
         SystemMetric.DpcMax => new("Longest DPC", "Max DPC", MetricUnit.Milliseconds, true),
         SystemMetric.IsrMax => new("Longest ISR", "Max ISR", MetricUnit.Milliseconds, true),
+        SystemMetric.PhysicalTotal => new("Physical memory total", "RAM total", MetricUnit.Bytes, true),
         _ => throw new ArgumentOutOfRangeException(nameof(metric), metric, null),
     };
 

@@ -41,6 +41,9 @@ internal static class ProcessMenu
     /// <summary>A chart of a process name's metric is asked for (name, field).</summary>
     public static event Action<string, ProcessField>? ChartRequested;
 
+    /// <summary>An alert on a process name's metric is asked for (name, field).</summary>
+    public static event Action<string, ProcessField>? AlertRequested;
+
     /// <summary>Outcome of an action, for the window's info bar.</summary>
     public static event Action<InfoBarSeverity, string, string>? MessageRaised;
 
@@ -89,6 +92,10 @@ internal static class ProcessMenu
         chart.Items.Add(new MenuFlyoutSeparator());
         chart.Items.Add(dotNet);
         menu.Items.Add(chart);
+        var alert = new MenuFlyoutSubItem { Text = $"Create alert (all {target.Name})", Icon = Glyph("\uEA8F") };
+        foreach (var field in ChartFields)
+            alert.Items.Add(Item(MetricCatalog.Get(field).DisplayName, null, () => AlertRequested?.Invoke(target.Name, field)));
+        menu.Items.Add(alert);
         menu.Items.Add(new MenuFlyoutSeparator());
 
         menu.Items.Add(PriorityMenu(target, root, enabled: !kernel));

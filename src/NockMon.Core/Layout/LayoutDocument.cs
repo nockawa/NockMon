@@ -283,9 +283,11 @@ public sealed class FolderWidgetConfig : WidgetConfig
 public sealed class DriveSpaceWidgetConfig : WidgetConfig
 {
     /// <summary>Used percentage from which the ring turns yellow (blue below), orange, then red; ascending, 1 to 100.</summary>
-    public int NoticePercent { get; set; } = 75;
-    public int WarningPercent { get; set; } = 90;
-    public int CriticalPercent { get; set; } = 95;
+    public const int DefaultNotice = 75, DefaultWarning = 90, DefaultCritical = 95;
+
+    public int NoticePercent { get; set; } = DefaultNotice;
+    public int WarningPercent { get; set; } = DefaultWarning;
+    public int CriticalPercent { get; set; } = DefaultCritical;
 
     /// <summary>Null when the thresholds are valid, else why not.</summary>
     public static string? CheckThresholds(int notice, int warning, int critical) =>

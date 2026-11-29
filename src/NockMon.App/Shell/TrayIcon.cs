@@ -18,7 +18,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private const nuint SubclassId = 0x6D63706D; // "mcpm"
 
     private const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
-    private const uint NIF_MESSAGE = 0x1, NIF_ICON = 0x2, NIF_TIP = 0x4, NIF_SHOWTIP = 0x80;
+    private const uint NIF_MESSAGE = 0x1, NIF_ICON = 0x2, NIF_TIP = 0x4, NIF_INFO = 0x10, NIF_SHOWTIP = 0x80;
+    private const uint NIIF_INFO = 0x1, NIIF_WARNING = 0x2, NIIF_ERROR = 0x3, NIIF_NOSOUND = 0x10;
+    private const uint NIN_BALLOONUSERCLICK = 0x405;
     private const uint NOTIFYICON_VERSION_4 = 4;
     private const uint NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401, WM_CONTEXTMENU = 0x7B, WM_NULL = 0;
     private const uint MSGFLT_ALLOW = 1;
@@ -66,6 +68,42 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 
     /// <summary>Left click or keyboard selection.</summary>
     public event Action? Activated;
+
+    /// <summary>The last balloon was clicked.</summary>
+    public event Action? BalloonClicked;
+
+    public enum BalloonIcon { Info, Warning, Error }
+
+    /// <summary>
+    /// Shows a notification from the icon (a toast in Windows 10/11, in the notification center). Works elevated, without
+    /// package identity, unlike app notifications. Silent: sound is a channel of its own.
+    /// </summary>
+    public void ShowBalloon(string title, string text, BalloonIcon icon)
+    {
+        var data = Data(NIF_INFO);
+        var t = Clip(title, 63);
+        t.CopyTo(new Span<char>(data.szInfoTitle, 64));
+        data.szInfoTitle[t.Length] = '\0';
+        var body = Clip(text, 255);
+        body.CopyTo(new Span<char>(data.szInfo, 256));
+        data.szInfo[body.Length] = '\0';
+        data.dwInfoFlags = NIIF_NOSOUND | icon switch
+        {
+            BalloonIcon.Warning => NIIF_WARNING,
+            BalloonIcon.Error => NIIF_ERROR,
+            _ => NIIF_INFO,
+        };
+        Shell_NotifyIconW(NIM_MODIFY, &data);
+    }
+
+    /// <summary>At most <paramref name="max"/> chars, never splitting a surrogate pair.</summary>
+    private static ReadOnlySpan<char> Clip(string text, int max)
+    {
+        var length = Math.Min(text.Length, max);
+        if (length < text.Length && length > 0 && char.IsHighSurrogate(text[length - 1]))
+            length--;
+        return text.AsSpan(0, length);
+    }
 
     /// <summary>Right click, with the screen anchor point.</summary>
     public event Action<int, int>? MenuRequested;
@@ -145,6 +183,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
                     var evt = (uint)(lParam & 0xFFFF);
                     if (evt is NIN_SELECT or NIN_KEYSELECT)
                         self.Activated?.Invoke();
+                    else if (evt == NIN_BALLOONUSERCLICK)
+                        self.BalloonClicked?.Invoke();
                     else if (evt == WM_CONTEXTMENU)
                         self.MenuRequested?.Invoke((short)(wParam & 0xFFFF), (short)((wParam >> 16) & 0xFFFF));
                     return 0;
