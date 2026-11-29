@@ -22,7 +22,7 @@ Read-only: the plugin never changes fan speeds.
 ## Notes
 
 - Hardware is read on its own interval: CPU and motherboard every second, AMD and Intel GPUs every 2 s, NVIDIA GPUs every
-  5 s (one read costs about 80 ms through NVAPI), memory every 10 s.
+  10 s (one read costs about 80 ms and 12 MB of driver allocations through NVAPI), memory every 10 s.
 - Motherboard sensor chips name their sensors generically ("Temperature #2", "Fan #3"): label your series once you know
   which is which.
 - Metric ids are LibreHardwareMonitor's sensor identifiers (`/amdcpu/0/temperature/2`): stable on a machine, so layouts

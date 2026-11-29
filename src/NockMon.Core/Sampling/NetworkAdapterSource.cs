@@ -1,3 +1,4 @@
+using NockMon.Core.Diagnostics;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NockMon.Core.Metrics;
@@ -42,7 +43,7 @@ public sealed unsafe partial class NetworkAdapterSource : IExternalMetricSource,
     public void Start()
     {
         lock (_gate)
-            _timer ??= new Timer(_ => Poll(), null, TimeSpan.Zero, ReadInterval);
+            _timer ??= new Timer(_ => Guard.Run(Poll, nameof(Poll)), null, TimeSpan.Zero, ReadInterval);
     }
 
     public bool TryRead(IReadOnlyList<ExternalMetric> metrics, Span<double> values)

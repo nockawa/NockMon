@@ -104,7 +104,7 @@ public static class ChartRenderer
 
         if (highest.Value > 0 && style.ShowGrid)
         {
-            using var label = new CanvasTextLayout(ds, $"peak {monitor.Format(highest.Value, unit)}", AxisFormat, 10_000, 14);
+            var label = TextLayouts.Get(ds, $"peak {monitor.Format(highest.Value, unit)}", AxisFormat, 10_000, 14);
             var width = (float)label.LayoutBounds.Width;
             var right = (float)(plot.X + plot.Width);
             var x = highest.X + 6 + width <= right ? highest.X + 6 : highest.X - 6 - width;
@@ -400,11 +400,11 @@ public static class ChartRenderer
             var y = (float)(plot.Y + plot.Height * i / 4);
             ds.DrawLine((float)plot.X, y, (float)(plot.X + plot.Width), y, grid, 1);
         }
-        ds.DrawText(monitor.Format(yMax, unit), (float)plot.X + 2, (float)plot.Y + 1, Palette.SubtleText(theme), AxisFormat);
+        TextLayouts.Draw(ds, monitor.Format(yMax, unit), (float)plot.X + 2, (float)plot.Y + 1, Palette.SubtleText(theme), AxisFormat);
         if (plot.Height >= 60) // The middle line too, above it, when there's room for both.
-            ds.DrawText(monitor.Format((yMin + yMax) / 2, unit), (float)plot.X + 2, (float)(plot.Y + plot.Height / 2) - 13, Palette.SubtleText(theme), AxisFormat);
+            TextLayouts.Draw(ds, monitor.Format((yMin + yMax) / 2, unit), (float)plot.X + 2, (float)(plot.Y + plot.Height / 2) - 13, Palette.SubtleText(theme), AxisFormat);
         if (yMin > 0)
-            ds.DrawText(monitor.Format(yMin, unit), (float)plot.X + 2, (float)(plot.Y + plot.Height) - 13, Palette.SubtleText(theme), AxisFormat);
+            TextLayouts.Draw(ds, monitor.Format(yMin, unit), (float)plot.X + 2, (float)(plot.Y + plot.Height) - 13, Palette.SubtleText(theme), AxisFormat);
     }
 
     /// <returns>Legend height.</returns>
@@ -416,7 +416,7 @@ public static class ChartRenderer
         foreach (var s in series)
         {
             var value = s.Error is not null ? "error" : s.Count > 0 ? monitor.Format(s.Latest, s.Source.Unit) : "–";
-            using var layout = new CanvasTextLayout(ds, $"{s.Label}  {value}", LegendFormat, 10_000, lineHeight);
+            var layout = TextLayouts.Get(ds, $"{s.Label}  {value}", LegendFormat, 10_000, lineHeight);
             var width = (float)layout.LayoutBounds.Width + 14;
             if (x > area.X && x + width > maxX)
             {

@@ -53,6 +53,19 @@ public static class MetricIds
                 : f.ToString().EndsWith("Growth", StringComparison.Ordinal) ? "KB/s" : "MB", null, false, Docs.Of(f).Summary);
     }
 
+    /// <summary>The agent id and target of a series (the inverse of <see cref="ToSeries"/>).</summary>
+    public static (string Id, string? Target) FromSeries(SeriesRef? series) => series switch
+    {
+        SystemSeries s => ($"system.{s.Metric}", null),
+        CoreSeries s => ($"core.{s.Metric}", s.Core.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        ProcessSeries s => ($"process.{s.Field}", s.Pattern),
+        GpuSeries s => ($"gpu.{s.Metric}", s.Metric == GpuMetric.Engine ? $"{s.Adapter} ({s.Engine})" : s.Adapter),
+        ObjectTypeSeries s => ($"objectType.{s.Metric}", s.TypeName),
+        FolderSeries s => ($"folder.{s.Metric}", s.Path),
+        PluginSeries s => (PluginId(s.Plugin, s.Source, s.Metric), null),
+        _ => ("", null),
+    };
+
     public static string PluginId(string plugin, string source, string metric) => $"plugin.{plugin}/{source}/{metric}";
 
     /// <summary>"plugin.&lt;plugin&gt;/&lt;source&gt;/&lt;metric&gt;": the metric id may hold slashes itself.</summary>

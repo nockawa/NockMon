@@ -15,6 +15,7 @@ public enum WidgetKind
     ObjectTypes,
     GpuEngines,
     Folder,
+    DriveSpace,
 
     /// <summary>Created by dropping a widget onto another, not from the add menu.</summary>
     Stack,
@@ -42,6 +43,7 @@ public static class WidgetCatalog
         ObjectTypesWidgetConfig => WidgetKind.ObjectTypes,
         GpuEnginesWidgetConfig => WidgetKind.GpuEngines,
         FolderWidgetConfig => WidgetKind.Folder,
+        DriveSpaceWidgetConfig => WidgetKind.DriveSpace,
         StackWidgetConfig => WidgetKind.Stack,
         PluginWidgetConfig => WidgetKind.Plugin,
         _ => throw new ArgumentException($"Unknown widget {config.GetType().Name}.", nameof(config)),
@@ -60,6 +62,7 @@ public static class WidgetCatalog
         WidgetKind.ObjectTypes => "Kernel objects",
         WidgetKind.GpuEngines => "GPU engines",
         WidgetKind.Folder => "Folder size",
+        WidgetKind.DriveSpace => "Drive space",
         WidgetKind.Stack => "Stack",
         WidgetKind.Plugin => "Plugin widget",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -78,6 +81,7 @@ public static class WidgetCatalog
         WidgetKind.ObjectTypes => new(8, 6),
         WidgetKind.GpuEngines => new(8, 4),
         WidgetKind.Folder => new(5, 4),
+        WidgetKind.DriveSpace => new(2, 2),
         WidgetKind.Stack => new(1, 1),
         WidgetKind.Plugin => new(4, 3),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -96,6 +100,7 @@ public static class WidgetCatalog
         WidgetKind.ObjectTypes => new(3, 2),
         WidgetKind.GpuEngines => new(2, 2),
         WidgetKind.Folder => new(2, 2),
+        WidgetKind.DriveSpace => new(1, 1),
         WidgetKind.Stack => new(1, 1),
         WidgetKind.Plugin => new(1, 1),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -135,6 +140,9 @@ public static class WidgetCatalog
     /// <summary>The user's Downloads folder (a folder whose growth is worth watching): the default of a new folder widget.</summary>
     private static string DownloadsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
+    /// <summary>The Windows volume ("C:"): the default of a new drive space widget.</summary>
+    private static string SystemDrive => Sampling.DriveSpaceSource.NormalizeDrive(Path.GetPathRoot(Environment.SystemDirectory)) ?? "C:";
+
     /// <summary>New widget with default settings, placed at <paramref name="bounds"/>.</summary>
     public static WidgetConfig Create(WidgetKind kind, GridRect bounds) => kind switch
     {
@@ -154,6 +162,7 @@ public static class WidgetCatalog
         WidgetKind.ObjectTypes => new ObjectTypesWidgetConfig { Title = "Kernel objects", Bounds = bounds },
         WidgetKind.GpuEngines => new GpuEnginesWidgetConfig { Title = "GPU engines", Bounds = bounds },
         WidgetKind.Folder => new FolderWidgetConfig { Title = "Downloads", Bounds = bounds, Path = DownloadsPath },
+        WidgetKind.DriveSpace => new DriveSpaceWidgetConfig { Title = SystemDrive, Bounds = bounds, Drive = SystemDrive },
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }

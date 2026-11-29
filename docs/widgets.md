@@ -105,6 +105,20 @@ history starts at the folder's first scan.
 Folder size, files and subfolders are also series for charts, values and value lists (source **Folder**, with the same
 options), and AI agents can read them (`folder.*` metrics) for the folders a layout watches.
 
+### Drive space
+
+A drive's used and free space: a ring filled clockwise with the used part, blue, then yellow, orange and red as the
+drive fills up, with the free space written inside when the ring is large enough (GiB, MiB under 1 GiB). Hover it for the
+capacity, used and free space; double-click opens the drive. Default size 2×2, minimum 1×1.
+
+| Option | Meaning |
+|---|---|
+| Drive | A local volume with a drive letter (fixed, or removable with media); one not present stays selectable. |
+| Yellow / orange / red from | Used percentage from which the ring takes each color (default 75, 90, 95). |
+
+Free is the space you can still write (quotas included), as Explorer shows it. Free, used and capacity of every volume
+are also series for charts and values (source **Volumes**, read every 5 s).
+
 ### Process table
 
 Top processes of the latest scan, sorted by any metric. Default size 10×8, minimum 3×2. Refreshed at the scan rate.
@@ -223,7 +237,9 @@ values only.
 - **folder**: a folder watched by a Folder size widget or a folder series (target: its path). Recorded from the folder's
   first scan, only while a layout uses it.
 - **plugin**: external metrics, recorded from their first value: NockMon's own **drive temperatures** (NVMe and most
-  SATA drives, read through the storage driver every 10 s; ids `plugin.NockMon/drives/<serial>/temperature/<sensor>`), and
+  SATA drives, read through the storage driver every 10 s; ids `plugin.NockMon/drives/<serial>/temperature/<sensor>`),
+  **volume space** (free, used and capacity of every local volume with a drive letter, every 5 s; ids
+  `plugin.NockMon/volumes/C:/free`, `…/used`, `…/total`), **network adapters** (receive and send per adapter), and
   the metrics plugins publish (plugin API 1.1), for example [Hardware sensors](../samples/HardwareSensors.NockMon)
   (CPU, motherboard, GPU and memory temperatures, fans, voltages, power). Ids `plugin.<plugin>/<source>/<metric id>`;
   `list_metrics` lists them.
@@ -272,6 +288,7 @@ values only.
 | `system.IsrRate` | ISRs | /s | yes | Interrupt service routines executed per second, all processors (as traced by ETW). |
 | `system.DpcMax` | Longest DPC | ms | yes | Longest single DPC in the interval: the latency killer. |
 | `system.IsrMax` | Longest ISR | ms | yes | Longest single interrupt service routine in the interval. |
+| `system.PhysicalTotal` | Physical memory total | MB | yes | Installed RAM usable by Windows: the reference for memory as a percentage. |
 
 ### core
 

@@ -62,6 +62,9 @@ public sealed partial class BoardView : UserControl
     /// <summary>Raised when the user asks to configure a widget.</summary>
     internal event Action<WidgetConfig>? ConfigureRequested;
 
+    /// <summary>Raised when the user asks for an alert on a widget's series.</summary>
+    internal event Action<Core.Metrics.SeriesRef>? AlertRequested;
+
     /// <summary>Raised when the user asks to clone a widget.</summary>
     internal event Action<WidgetConfig>? CloneRequested;
 
@@ -166,6 +169,7 @@ public sealed partial class BoardView : UserControl
         host.DragCompleted += OnDragCompleted;
         host.DeleteRequested += OnDeleteRequested;
         host.ConfigureRequested += h => ConfigureRequested?.Invoke(h.Config);
+        host.AlertRequested += s => AlertRequested?.Invoke(s);
         host.CloneRequested += h => CloneRequested?.Invoke(h.Config);
         host.UnstackRequested += h =>
         {

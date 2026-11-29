@@ -13,4 +13,6 @@ namespace NockMon.Core.Persistence;
 [JsonSerializable(typeof(LayoutDocument))]
 [JsonSerializable(typeof(WidgetConfig))]
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(Alerts.AlertBook))]
+[JsonSerializable(typeof(List<Alerts.AlertLogEntry>))]
 internal sealed partial class MonitorJsonContext : JsonSerializerContext;

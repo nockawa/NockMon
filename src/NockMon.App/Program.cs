@@ -60,7 +60,10 @@ public static class Program
     {
         var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
         foreach (var arg in WithoutWait(Environment.GetCommandLineArgs()[1..]))
-            psi.ArgumentList.Add(arg);
+        {
+            if (!string.Equals(arg, Shell.CrashRestart.Argument, StringComparison.OrdinalIgnoreCase)) // A replacement is not a crash restart.
+                psi.ArgumentList.Add(arg);
+        }
         psi.ArgumentList.Add(WaitForProcessArgument);
         psi.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         System.Diagnostics.Process.Start(psi);

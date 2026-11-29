@@ -9,6 +9,7 @@ namespace NockMon.Shell;
 internal static unsafe partial class BarIcon
 {
     private const uint Border = 0xFF6E6E6E;
+    private const uint AlertBorder = 0xFFE81123; // Windows' critical red.
     private const uint Background = 0xFF141414;
     private const uint Bar = 0xFF4CC2FF;
     private const int SM_CXSMICON = 49;
@@ -19,8 +20,9 @@ internal static unsafe partial class BarIcon
     public static int TrayIconSize() => GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
 
     /// <param name="fractions">Values in 0..1, oldest first; the last (size - 2) are drawn.</param>
+    /// <param name="alert">An alert is firing: red border.</param>
     /// <returns>The icon, or 0 when GDI is out of resources.</returns>
-    public static nint Create(int size, ReadOnlySpan<float> fractions)
+    public static nint Create(int size, ReadOnlySpan<float> fractions, bool alert = false)
     {
         var header = new BitmapInfoHeader
         {
@@ -46,7 +48,7 @@ internal static unsafe partial class BarIcon
             for (var y = 0; y < size; y++)
             {
                 for (var x = 0; x < size; x++)
-                    pixels[y * size + x] = x == 0 || y == 0 || x == size - 1 || y == size - 1 ? Border : Background;
+                    pixels[y * size + x] = x == 0 || y == 0 || x == size - 1 || y == size - 1 ? alert ? AlertBorder : Border : Background;
             }
 
             var values = fractions.Length > inner ? fractions[^inner..] : fractions;

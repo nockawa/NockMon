@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window
         Widgets.ProcessMenu.ChartRequested += AddProcessChart;
         Widgets.ProcessMenu.MessageRaised += ShowInfo;
         SetUpTabs();
+        SetUpAlerts(); // Before the agents: they serve its tools.
         SetUpAgents();
 
         _session.CurrentChanged += OnCurrentLayoutChanged;
@@ -130,12 +131,13 @@ public sealed partial class MainWindow : Window
         UpdateWatchedPatterns();
     }
 
-    /// <summary>Processes used by charts and value widgets are sampled at the fast rate.</summary>
+    /// <summary>Processes used by charts, value widgets and alerts are sampled at the fast rate.</summary>
     private void UpdateWatchedPatterns()
     {
-        _monitor.Engine.SetWatchedPatterns(LayoutPatterns.Watched(_session.Current));
-        _monitor.Engine.SetWatchedGpuEngines(LayoutPatterns.GpuEngines(_session.Current, _monitor.Engine.GpuAdapters));
-        _monitor.Engine.SetWatchedFolders(LayoutPatterns.Folders(_session.Current));
+        var alerts = AlertSeries.ToList();
+        _monitor.Engine.SetWatchedPatterns(LayoutPatterns.Watched(_session.Current).Concat(LayoutPatterns.Watched(alerts)).Distinct(StringComparer.Ordinal));
+        _monitor.Engine.SetWatchedGpuEngines(LayoutPatterns.GpuEngines(_session.Current, _monitor.Engine.GpuAdapters).Union(LayoutPatterns.GpuEngines(alerts, _monitor.Engine.GpuAdapters)));
+        _monitor.Engine.SetWatchedFolders(LayoutPatterns.Folders(_session.Current).Concat(LayoutPatterns.Folders(alerts)));
     }
 
     private static void SelectByTag(ComboBox picker, int value) =>
@@ -169,6 +171,7 @@ public sealed partial class MainWindow : Window
     private void OnMonitorUpdated()
     {
         UpdateTray();
+        UpdateAlertsIcon();
         if (!AppWindow.IsVisible || IsMinimized)
             return; // Hidden to the tray or minimized: only the tray icon is fed.
 
@@ -251,8 +254,9 @@ public sealed partial class MainWindow : Window
         for (var i = 0; i < history.Length; i++)
             history[i] /= logical;
 
+        var firing = _alerts?.FiringCount ?? 0;
         var tip = string.Create(CultureInfo.CurrentCulture,
-            $"NockMon\nCPU {_monitor.Format(cpu, MetricUnit.Cpu)}\nRAM {MetricFormatter.FormatBytes(used)} / {MetricFormatter.FormatBytes(total)}");
+            $"NockMon\nCPU {_monitor.Format(cpu, MetricUnit.Cpu)}\nRAM {MetricFormatter.FormatBytes(used)} / {MetricFormatter.FormatBytes(total)}{(firing > 0 ? $"\nAlerts: {firing} firing" : "")}"); // The tip changes with the firing state: the icon is rebuilt then.
         // Unchanged pixels and tooltip (the usual case on an idle machine): no new icon, no cross-process call.
         var inner = size - 2;
         var shown = history.Length > inner ? history[^inner..] : history;
@@ -267,7 +271,7 @@ public sealed partial class MainWindow : Window
         }
         if (!changed)
             return;
-        if (BarIcon.Create(size, history) is var icon && icon == 0)
+        if (BarIcon.Create(size, history, firing > 0) is var icon && icon == 0)
             return; // Out of GDI resources: keep the current icon.
         _trayTip = tip;
         _tray.Update(icon, tip);
@@ -912,6 +916,15 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>An exception from a plugin's own callback, contained by the app.</summary>
+    /// <summary>Started by Windows after a crash no handler could catch (a native library): said once.</summary>
+    internal void ReportCrashRestart() =>
+        ShowInfo(InfoBarSeverity.Warning, "NockMon restarted after a crash",
+            "A native component (a driver library or a plugin) crashed the previous instance. Windows Event Viewer, Application log, has the faulting module.");
+
+    /// <summary>A UI error the app survived (App.UnhandledException): said, not fatal.</summary>
+    internal void ReportFault(Exception exception) =>
+        ShowInfo(InfoBarSeverity.Error, "Something went wrong", $"{exception.GetType().Name}: {exception.Message} NockMon keeps running (details in crash.log).");
+
     internal void ReportPluginFault(string plugin, Exception exception) =>
         ShowInfo(InfoBarSeverity.Error, $"Plugin {plugin}", $"{exception.GetType().Name}: {exception.Message} (details in crash.log)");
 

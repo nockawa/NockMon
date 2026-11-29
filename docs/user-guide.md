@@ -132,6 +132,36 @@ or alternative views of the same thing.
 - **Unstack**: in edit mode, the unstack button moves the shown widget out to a free spot.
 - The stack's editor reorders, removes and edits its items.
 
+## Alerts
+
+The bell in the toolbar opens the alerts. The bell turns red while one is firing, and the tray icon gets a red border.
+
+An alert watches one metric for the whole machine (not per layout): any series a chart can show, plugins' included. The
+value is the metric's latest sample, or that sample **as a percentage of another metric**: a drive's free space of its
+capacity ("C: below 10 %"), available memory of the total physical memory.
+
+| Setting | Meaning |
+|---|---|
+| Metric | Picked like a chart series. For processes, the sum over every process matching the name pattern; a plain name (`chrome`) is one application. |
+| As a percentage of | Optional second metric: the threshold is then a percentage (0–100). |
+| Compare | **The latest value**; **the average over** a window (sustained load, not spikes; default 5 min); or **where the trend leads in** some minutes: a straight line through the window's samples (default 30 min), read that far ahead. "C: full within 3 hours" is free space, below 0, 180 minutes ahead. A window the history doesn't cover for 80 % yet gives no value; the history holds an hour by default (Settings), so a longer window never fires. |
+| Above / below, threshold | In the metric's unit (GiB, MiB, % of total or logical CPUs, °C…); changing the unit converts the number. |
+| Clears past the threshold by | The alert ends once the value is back this far past the threshold. Empty: 5 % of the threshold. |
+| For at least | How long the condition must hold before the alert fires. Default 10 s; 0 for disk space, drive temperatures and folders. |
+| Repeat every | Notify again every N minutes while it keeps firing; 0 = once per episode. |
+| Notify when back to normal | Also notify when the alert clears. |
+| Severity | Info, warning or critical: the notification's icon, the sound, the in-app color. |
+| Channels | **In-app** (a bar on the board and the log), **Windows notification** (the notification center; Do not disturb holds it; click it to open the alerts), **Sound** (the Windows sound of the severity; none over a full-screen game or app or a presentation, except for critical alerts; Do not disturb holds the notification, not this sound). |
+
+**Test** delivers a sample through the selected channels with the current value. At most 10 notifications and sounds a
+minute: beyond, alerts only go to the log. A process that isn't running counts as 0, as on charts. A value that can't be read (drive unplugged, plugin not loaded) changes
+nothing. **Recent alerts**, under the list, keeps the last 500.
+
+Right-click a value, chart, value list or drive space widget (outside edit mode), or a process row, and pick **Create
+alert** to start from what it shows: space and memory become "below 10 % free", other metrics "above the current value".
+
+AI agents with changes allowed can list, add, change and remove alerts; the message bar says what they did, with an undo.
+
 ## Compact mode
 
 ![Compact mode](images/compact.png)
@@ -216,6 +246,8 @@ NockMon moves it aside (`NockMon.untrusted-<date>`), starts with a new one, and 
 |---|---|
 | `settings.json` | Settings, window placements, the active layout. |
 | `Layouts\<name>.json` | One file per layout. |
+| `alerts.json` | The alerts. |
+| `alerts-log.json` | The last 500 alerts delivered. |
 | `Plugins\` | Installed plugins, one folder per plugin and version. |
 | `PluginData\<plugin id>\` | Plugins' own files (caches, state). |
 

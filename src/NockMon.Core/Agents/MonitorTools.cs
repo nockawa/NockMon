@@ -38,15 +38,16 @@ public sealed class MonitorTools(MonitorQueries queries)
 
     /// <summary>Server options for one client session: identity, instructions and the tools.</summary>
     /// <param name="layouts">Layout tools (dashboards); null serves the monitoring tools only.</param>
-    public McpServerOptions CreateServerOptions(string version, LayoutTools? layouts = null)
+    /// <param name="alerts">Alert tools; null serves none.</param>
+    public McpServerOptions CreateServerOptions(string version, LayoutTools? layouts = null, AlertTools? alerts = null)
     {
         var tools = new McpServerPrimitiveCollection<McpServerTool>();
-        foreach (var tool in CreateTools().Concat(layouts?.CreateTools() ?? []))
+        foreach (var tool in CreateTools().Concat(layouts?.CreateTools() ?? []).Concat(alerts?.CreateTools() ?? []))
             tools.Add(tool);
         return new McpServerOptions
         {
             ServerInfo = new Implementation { Name = "nockmon", Title = "NockMon", Version = version },
-            ServerInstructions = layouts is null ? Instructions : Instructions + "\n" + LayoutTools.Instructions,
+            ServerInstructions = Instructions + (layouts is null ? "" : "\n" + LayoutTools.Instructions) + (alerts is null ? "" : "\n" + AlertTools.Instructions),
             ToolCollection = tools,
         };
     }

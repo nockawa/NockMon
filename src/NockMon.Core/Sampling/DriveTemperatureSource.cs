@@ -1,3 +1,4 @@
+using NockMon.Core.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -35,7 +36,7 @@ public sealed unsafe partial class DriveTemperatureSource : IExternalMetricSourc
     public void Start()
     {
         lock (_gate)
-            _timer ??= new Timer(_ => Poll(), null, TimeSpan.Zero, ReadInterval);
+            _timer ??= new Timer(_ => Guard.Run(Poll, nameof(Poll)), null, TimeSpan.Zero, ReadInterval);
     }
 
     public bool TryRead(IReadOnlyList<ExternalMetric> metrics, Span<double> values)

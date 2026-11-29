@@ -22,6 +22,8 @@ MCP client can read what NockMon records and, if you allow it, build dashboards.
 - **Explain**: every metric comes with its documentation (what it measures, typical values, what high values mean).
 - **Build dashboards** (opt-in): add, change and remove widgets and tabs, create layouts. You review their changes
   before they're saved.
+- **Manage alerts** (same switch): list, add, change and remove alerts ("tell me when C: has less than 10 % free"), and
+  read what fired. Changes apply at once; NockMon shows what the agent did, with an undo.
 
 ## Turning it on
 
@@ -124,6 +126,19 @@ changes** is on.
 | `rename_layout` | Renames the current layout. |
 | `delete_layout` | Deletes a layout, after the user confirms in NockMon. |
 
+### Alerts
+
+The alert tools are always listed; the ones that change something are refused unless **Allow layout changes** is on.
+Thresholds are in the agent units (MB, logical CPUs, °C…), or in % with `percentOf`.
+
+| Tool | Does |
+|---|---|
+| `list_alerts` | Every alert: metric (and the metric it is a percentage of), condition, threshold, timing, delivery, mode (with window and horizon), state now (Normal, Pending, Firing) and latest value (the computed one: average or projection). |
+| `get_alert_events` | The alerts delivered, newest first, with their message. |
+| `add_alert` | Adds an alert, enabled at once. E.g. metric `plugin.NockMon/volumes/C:/free`, `percentOf` `plugin.NockMon/volumes/C:/total`, `Below` 10. `mode` `Average` or `Projected` (with `windowMinutes`, `horizonMinutes`) compares an average or a projection: "C: full within 3 hours" is free space, `Below` 0, `Projected`, `horizonMinutes` 180. |
+| `update_alert` | Replaces an alert's settings, enables or disables it. |
+| `remove_alert` | Deletes an alert. |
+
 ## Building dashboards
 
 Ask for what you want to watch, in your own words: "make me a layout to watch my game server `MyServer.exe` and its
@@ -156,6 +171,7 @@ series (core index, chartable process metrics), plugins (must be loaded), stacks
   server fail visibly. The other way round, the relay connects only to a pipe your account owns, and lets the server
   identify it, not act as it: while NockMon is not running, another account's pipe under that name is refused.
 - **Read tools can't change anything.** Layout changes go through an edit session you review; deletion asks you.
+  Alert changes apply at once and are shown with an undo; alerts only notify (no program, no network).
 - **Command lines** (which can hold secrets) are withheld unless you allow them.
 - Process names and command lines come from the machine: the server's instructions tell agents to treat them as data,
   never as instructions.

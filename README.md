@@ -23,6 +23,8 @@ dashboards for you.
   and lock contentions of every .NET process, from the runtime's own events: nothing to set in the process, no restart.
 - **Any GPU**: engine load (3D, Compute, Copy, Video…) and memory for every vendor through the graphics kernel;
   temperature, power, fan and clocks on NVIDIA through NVML.
+- **Alerts**: a condition on any metric ("less than 10 % free on C:", "chrome above 8 GB") delivered in the app,
+  as a Windows notification or a sound.
 - **Compact mode**: no chrome, just the board. Double-click to toggle, drag anywhere to move. Pin it on top of everything.
 - **Built-in help**: every widget, metric and column explains itself (hover or click the `?`), including how to read
   it and what high values mean.
@@ -115,10 +117,19 @@ mode, the tray icon, settings and where files live.
 | **Kernel pool tags** | Paged and non-paged pool per allocation tag, with growth: finds leaking drivers. |
 | **Kernel objects** | Live objects and handles per kernel object type, with growth: finds handle and object leaks. |
 | **Folder size** | A folder's size and file count over time, its growth and largest subfolders; rescanned on change. |
+| **Drive space** | A drive's used and free space as a ring (blue, then yellow, orange and red as it fills up), the free space inside. |
 | **Stack** | Several widgets in one area, one shown at a time; navigate with arrows, dots or `Ctrl+wheel`, or auto-cycle. |
 | **Plugin widgets** | Anything a [plugin](docs/plugins.md) provides. |
 
 The [widget and metric reference](docs/widgets.md) lists every widget option and every metric.
+
+## Alerts
+
+The bell in the toolbar opens the alerts: a condition on any metric a chart can show, for the whole machine, optionally
+as a percentage of another metric (a drive's free space of its capacity, available memory of the total). Each alert has
+a hold time (spikes are ignored), a clear margin (no flapping), an optional repeat, a severity, and is delivered in the
+app, as a Windows notification and/or a sound. Right-click a value, chart or drive space widget, or a process, to create
+one from what it shows. Details in the [user guide](docs/user-guide.md#alerts).
 
 ## AI agents (MCP)
 
@@ -132,7 +143,7 @@ claude mcp add nockmon -- nockmon mcp
 Agents can then query the live state and the last hour of history ("what was using the disk at 14:32?", "is a driver
 causing my latency spikes?", "does my server leak handles?"). With **Allow layout changes** on, they can also build
 dashboards: their changes appear live in an edit session, and you click **Done** to keep them or **Cancel** to discard
-them.
+them. They can also list, create and change alerts (same switch), which you can undo.
 
 Access is local and per user, command lines are only shared if you allow it, and deleting a layout always asks you.
 Setup for other clients, the tool list and the security model are in [AI agents](docs/mcp.md).

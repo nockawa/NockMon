@@ -113,6 +113,17 @@ public static partial class Docs
 
                 Folder size, files and subfolders are also series for charts and values (source "Folder"). The history starts at the folder's first scan; folders that cannot be read are counted and reported, not fatal. Double-click the widget to open the folder.
                 """),
+            WidgetKind.DriveSpace => D(title,
+                "A drive's used and free space as a ring, with the free space inside.",
+                """
+                The ring fills with the used part of the volume; the free space is written inside when the widget is large enough. Hover it for the capacity, used and free space.
+
+                - The ring is blue, turns yellow from 75 % used, orange from 90 %, red from 95 % by default (settings).
+                - Free is the space you can still write (disk quotas included), as Explorer shows it; sizes in binary units (1 GiB = 1024 MiB).
+                - Local volumes with a drive letter: fixed drives, and removable ones with media (network drives are not read). Read every 5 s.
+
+                Free, used and capacity of every volume are also series for charts and values (source "Volumes").
+                """),
             WidgetKind.Stack => D(title,
                 "Several widgets sharing one area, one shown at a time.",
                 """

@@ -78,6 +78,13 @@ public static partial class Docs
 
                 **Source:** `GetPerformanceInfo`.
                 """ + "\n\n" + SampleRate),
+            SystemMetric.PhysicalTotal => D(title,
+                "Installed RAM usable by Windows (hardware-reserved memory excluded).",
+                """
+                Constant while the machine runs: the reference for memory as a percentage, e.g. an alert on physical memory available below 10 % of the total.
+
+                **Source:** `GetPerformanceInfo`.
+                """ + "\n\n" + SampleRate),
             SystemMetric.CommitTotal => D(title,
                 "Commit charge: memory promised to processes and the kernel, which RAM + page file must back.",
                 """

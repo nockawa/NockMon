@@ -39,6 +39,14 @@ public static class AgentUnits
         _ => value,
     });
 
+    /// <summary>The inverse of <see cref="Convert"/>, unrounded: an agent value (MB…) to the stored unit (bytes…).</summary>
+    public static double FromAgent(MetricUnit unit, double value) =>
+        unit is MetricUnit.Bytes or MetricUnit.BytesPerSecond ? value * MB : value;
+
+    /// <summary><see cref="Convert"/> without rounding (values an agent writes back, like thresholds, must round-trip).</summary>
+    public static double ToAgentExact(MetricUnit unit, double value) =>
+        unit is MetricUnit.Bytes or MetricUnit.BytesPerSecond ? value / MB : value;
+
     public static double Mb(double bytes) => Round(bytes / MB);
 
     /// <summary>4 significant digits, at most 6 decimals; NaN and infinities become 0 (JSON has no NaN).</summary>

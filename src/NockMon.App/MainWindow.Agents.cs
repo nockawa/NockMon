@@ -29,7 +29,7 @@ public sealed partial class MainWindow
 
     private void SetUpAgents()
     {
-        _agents = new Agents.AgentAccess(_session, _monitor.Engine, DispatcherQueue, new AgentLayoutHost(this));
+        _agents = new Agents.AgentAccess(_session, _monitor.Engine, DispatcherQueue, new AgentLayoutHost(this), _alerts!);
         _agents.Changed += UpdateAgentsStatus;
         Closed += (_, _) => _agents.Dispose();
         UpdateAgentsStatus();

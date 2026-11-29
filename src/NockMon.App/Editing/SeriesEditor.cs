@@ -59,6 +59,7 @@ internal sealed class SeriesEditor : StackPanel
         _metric.SelectionChanged += (_, _) =>
         {
             UpdateTargets();
+            Changed?.Invoke();
             _doc.Show((_metric.SelectedItem as ComboBoxItem)?.Tag is { } metric ? DocOf(metric) : null);
         };
         _group.SelectionChanged += (_, _) =>
@@ -105,6 +106,9 @@ internal sealed class SeriesEditor : StackPanel
         _color.SelectedItem = _color.Items.Cast<ComboBoxItem>().FirstOrDefault(i => string.Equals(i.Tag as string, color, StringComparison.OrdinalIgnoreCase))
                               ?? _color.Items[0];
     }
+
+    /// <summary>The metric changed (its unit may have).</summary>
+    public event Action? Changed;
 
     public string? Label => string.IsNullOrWhiteSpace(_label.Text) ? null : _label.Text.Trim();
     public string? Color => (_color.SelectedItem as ComboBoxItem)?.Tag as string;

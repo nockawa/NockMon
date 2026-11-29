@@ -75,6 +75,11 @@ public static class LayoutRepair
             case FolderWidgetConfig folder:
                 folder.Path ??= "";
                 return true;
+            case DriveSpaceWidgetConfig drive:
+                drive.Drive = Sampling.DriveSpaceSource.NormalizeDrive(drive.Drive) ?? "C:";
+                if (DriveSpaceWidgetConfig.CheckThresholds(drive.NoticePercent, drive.WarningPercent, drive.CriticalPercent) is not null)
+                    (drive.NoticePercent, drive.WarningPercent, drive.CriticalPercent) = (DriveSpaceWidgetConfig.DefaultNotice, DriveSpaceWidgetConfig.DefaultWarning, DriveSpaceWidgetConfig.DefaultCritical);
+                return true;
             default:
                 return true;
         }

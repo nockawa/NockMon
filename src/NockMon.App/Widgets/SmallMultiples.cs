@@ -77,8 +77,8 @@ public static class SmallMultiples
             var x = (i % columns) * (cellWidth + Gap);
             var y = (i / columns) * (cellHeight + Gap);
             var series = cells[i];
-            ds.DrawText(series.Label, new Rect(x + 3, y + 1, cellWidth * 0.65, 14), subtle, boldText ? BoldLabelFormat : LabelFormat);
-            ds.DrawText(formatValue(series), new Rect(x, y + 1, cellWidth - 3, 14), text, boldText ? BoldValueFormat : ValueFormat);
+            TextLayouts.Draw(ds, series.Label, new Rect(x + 3, y + 1, cellWidth * 0.65, 14), subtle, boldText ? BoldLabelFormat : LabelFormat);
+            TextLayouts.Draw(ds, formatValue(series), new Rect(x, y + 1, cellWidth - 3, 14), text, boldText ? BoldValueFormat : ValueFormat);
         }
     }
 
