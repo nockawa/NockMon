@@ -218,12 +218,12 @@ internal static class StatusViews
         return title;
     }
 
-    /// <summary>A link opened as the user (<see cref="Browser"/>): NavigateUri would start the browser as administrator.</summary>
+    /// <summary>A link opened as the user, through NockMon: NavigateUri would start the browser as administrator.</summary>
     private static Hyperlink Link(Uri uri)
     {
         var link = new Hyperlink();
         ToolTipService.SetToolTip(link, uri.AbsoluteUri);
-        link.Click += (_, _) => Browser.Open(uri);
+        link.Click += (_, _) => StatusWidgetPlugin.Host?.OpenUrl(uri);
         return link;
     }
 

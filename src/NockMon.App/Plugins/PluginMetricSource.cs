@@ -66,4 +66,6 @@ internal sealed class PluginContext(string pluginId) : IPluginContext
     }
 
     public Version HostVersion => PluginRuntime.HostVersion;
+
+    public IHostServices Host => PluginHostServices.For(pluginId);
 }

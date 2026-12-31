@@ -130,13 +130,14 @@ public class MoreProviderTests
             Assert.Empty(Watchlist.Load(dir));
             Watchlist.Save(dir,
             [
-                new Watched("github", StatusFilter.All, History: true),
-                new Watched("aws", new StatusFilter([], [], ["us-east-1"]), History: true),
-                new Watched("npm", StatusFilter.All, History: false), // Not watched.
+                new Watched("github", StatusFilter.All, History: true, Notify: false),
+                new Watched("aws", new StatusFilter([], [], ["us-east-1"]), History: false, Notify: true),
+                new Watched("npm", StatusFilter.All, History: false, Notify: false), // Neither: not watched.
             ]);
             var loaded = Watchlist.Load(dir);
             Assert.Equal(["github", "aws"], loaded.Select(w => w.Id));
-            Assert.All(loaded, w => Assert.True(w.History));
+            Assert.True(loaded[0] is { History: true, Notify: false });
+            Assert.True(loaded[1] is { History: false, Notify: true });
             Assert.Equal(["us-east-1"], loaded[1].Filter.Regions);
             Assert.True(loaded[0].Filter.IsAll);
         }
@@ -160,4 +161,62 @@ public class MoreProviderTests
 
     [Fact]
     public void Metric_ids_have_no_slash() => Assert.Equal("custom:status.example.com.eu", Watchlist.MetricId("custom:status.example.com/eu"));
+}
+
+public class NotificationTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 11, 3, 8, 0, 0, TimeSpan.Zero);
+
+    private static ServiceState State(Severity severity, string? incident = null, string? update = null) => new(
+        Entry("github"), severity, [],
+        incident is null ? [] : [new IncidentReading(incident, "investigating", severity, T0, T0, update, null, [], [])],
+        [], T0, null);
+
+    /// <summary>Feeds states minutes apart; returns the titles notified.</summary>
+    private static List<string> Run(params (int Minute, Severity Severity)[] steps)
+    {
+        Reported? last = null;
+        var titles = new List<string>();
+        foreach (var (minute, severity) in steps)
+        {
+            if (Notifications.Decide(last, State(severity), T0.AddMinutes(minute), out var next) is { } notice)
+                titles.Add(notice.Title);
+            last = next;
+        }
+        return titles;
+    }
+
+    [Fact]
+    public void The_first_state_is_the_reference_not_news() =>
+        Assert.Empty(Run((0, Severity.MajorOutage), (2, Severity.MajorOutage)));
+
+    [Fact]
+    public void Worse_and_recovered_at_once() =>
+        Assert.Equal(["GitHub: degraded", "GitHub: major outage", "GitHub is operational again"],
+            Run((0, Severity.Operational), (2, Severity.Degraded), (4, Severity.MajorOutage), (6, Severity.Operational)));
+
+    [Fact]
+    public void Better_but_still_in_trouble_waits_for_quiet() =>
+        Assert.Equal(["GitHub: major outage", "GitHub: degraded"],
+            Run((0, Severity.Operational), (1, Severity.MajorOutage), (3, Severity.PartialOutage), (5, Severity.Degraded), (11, Severity.Degraded)));
+
+    [Fact]
+    public void Back_up_to_the_reported_level_is_not_news() =>
+        Assert.Equal(["GitHub: major outage"],
+            Run((0, Severity.Operational), (1, Severity.MajorOutage), (3, Severity.PartialOutage), (5, Severity.MajorOutage)));
+
+    [Fact]
+    public void Maintenance_is_operational_and_unknown_says_nothing() =>
+        Assert.Equal(["GitHub: partial outage"],
+            Run((0, Severity.Operational), (2, Severity.Maintenance), (4, Severity.Unknown), (30, Severity.Unknown), (32, Severity.PartialOutage)));
+
+    [Fact]
+    public void The_message_explains()
+    {
+        Notifications.Decide(null, State(Severity.Operational), T0, out var last);
+        var notice = Notifications.Decide(last, State(Severity.PartialOutage, "Actions delayed", "Fix rolling out."), T0.AddMinutes(2), out _);
+        Assert.NotNull(notice);
+        Assert.Equal("Actions delayed. Fix rolling out.", notice.Message);
+        Assert.Equal(Severity.PartialOutage, notice.Severity);
+    }
 }

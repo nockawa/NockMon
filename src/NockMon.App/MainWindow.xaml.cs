@@ -13,7 +13,7 @@ namespace NockMon;
 
 public sealed partial class MainWindow : Window
 {
-    private const uint MenuShow = 1, MenuTopmost = 2, MenuCloseToTray = 3, MenuCompact = 4, MenuExit = 5;
+    private const uint MenuShow = 1, MenuTopmost = 2, MenuCloseToTray = 3, MenuCompact = 4, MenuExit = 5, MenuNotifications = 6;
 
     private readonly LayoutSession _session;
     private readonly MonitorService _monitor;
@@ -58,9 +58,17 @@ public sealed partial class MainWindow : Window
         _tray = new TrayIcon(_hwnd, BarIcon.Create(BarIcon.TrayIconSize(), []), "NockMon");
         _tray.Activated += ShowFromTray;
         _tray.MenuRequested += OnTrayMenu;
+        Plugins.PluginHostServices.Attach(DispatcherQueue, (title, text, level) => session.Settings.PluginNotifications
+            && _tray.ShowBalloon(title, text, level switch
+            {
+                Sdk.NotificationLevel.Error => TrayIcon.BalloonIcon.Error,
+                Sdk.NotificationLevel.Warning => TrayIcon.BalloonIcon.Warning,
+                _ => TrayIcon.BalloonIcon.Info,
+            }, TrayIcon.BalloonOptions.RespectQuietTime, ShowFromTray));
         Closed += (_, _) =>
         {
             _monitor.Updated -= OnMonitorUpdated; // First: a queued tick must not reach the disposed tray.
+            Plugins.PluginHostServices.Attach(null, null);
             _tray.Dispose();
             if (windowIcon != 0)
                 TrayIcon.DestroyIcon(windowIcon);
@@ -314,6 +322,7 @@ public sealed partial class MainWindow : Window
             new(MenuTopmost, "Always on top", settings.AlwaysOnTop),
             new(MenuCompact, "Compact mode", _compact),
             new(MenuCloseToTray, "Close button hides to tray", settings.CloseToTray),
+            new(MenuNotifications, "Plugin notifications", settings.PluginNotifications),
             new(0, "", Separator: true),
             new(MenuExit, "Exit"),
         ]);
@@ -331,6 +340,10 @@ public sealed partial class MainWindow : Window
                 break;
             case MenuCloseToTray:
                 settings.CloseToTray = !settings.CloseToTray;
+                _session.SaveSettings();
+                break;
+            case MenuNotifications:
+                settings.PluginNotifications = !settings.PluginNotifications;
                 _session.SaveSettings();
                 break;
             case MenuExit:

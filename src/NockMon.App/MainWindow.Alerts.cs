@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         _alerts.AgentChanged += ShowAgentAlertChange;
         _alerts.InAppRaised += ShowAlert;
         _alerts.RulesChanged += UpdateWatchedPatterns;
-        _tray.BalloonClicked += () =>
+        _alerts.NotificationClicked += () =>
         {
             ShowFromTray();
             OpenAlerts(null);

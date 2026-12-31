@@ -5,9 +5,9 @@ namespace ServiceStatus.NockMon.Status;
 
 /// <summary>
 /// A service watched in the background, under the filter of the widget it was ticked in: <see cref="History"/>, its state
-/// recorded as a metric.
+/// recorded as a metric; <see cref="Notify"/>, a notification when it changes.
 /// </summary>
-public sealed record Watched(string Id, StatusFilter Filter, bool History);
+public sealed record Watched(string Id, StatusFilter Filter, bool History, bool Notify);
 
 /// <summary>
 /// The services watched in the background: plugin-wide, unlike what a widget follows, so in the plugin's folder
@@ -44,8 +44,8 @@ public static class Watchlist
                 if (node is not JsonObject o || o["id"] is not JsonValue v || !v.TryGetValue<string>(out var id) || id.Length == 0
                     || list.Any(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
                     continue;
-                var watched = new Watched(id, new StatusFilter(Strings(o["include"]), Strings(o["exclude"]), Strings(o["regions"])), Flag(o["history"]));
-                if (watched.History)
+                var watched = new Watched(id, new StatusFilter(Strings(o["include"]), Strings(o["exclude"]), Strings(o["regions"])), Flag(o["history"]), Flag(o["notify"]));
+                if (watched.History || watched.Notify)
                     list.Add(watched);
             }
             return list;
@@ -58,10 +58,11 @@ public static class Watchlist
 
     public static void Save(string dataDirectory, IEnumerable<Watched> watched)
     {
-        var array = new JsonArray(watched.Where(w => w.History).Select(w => (JsonNode)new JsonObject
+        var array = new JsonArray(watched.Where(w => w.History || w.Notify).Select(w => (JsonNode)new JsonObject
         {
             ["id"] = w.Id,
             ["history"] = w.History,
+            ["notify"] = w.Notify,
             ["include"] = new JsonArray(w.Filter.Include.Select(s => (JsonNode)s).ToArray()),
             ["exclude"] = new JsonArray(w.Filter.Exclude.Select(s => (JsonNode)s).ToArray()),
             ["regions"] = new JsonArray(w.Filter.Regions.Select(s => (JsonNode)s).ToArray()),

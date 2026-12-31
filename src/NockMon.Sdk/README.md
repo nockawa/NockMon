@@ -71,6 +71,9 @@ Write widget plugins for **NockMon** (`dotnet tool install -g NockMon`). Full gu
 - **Metrics** (API 1.1): implement `IMetricPlugin` to publish values NockMon records in its history and offers to charts,
   value widgets and AI agents. `Metrics` and `TryRead` run on NockMon's sampling thread at every sample: return cached
   values, never block.
+- **Host services** (API 1.2): `IWidgetContext.Host` and `IPluginContext.Host` show notifications from NockMon's tray icon
+  (`Notify`; Windows' toasts aren't available to an elevated app) and open links in the user's browser, not elevated
+  (`OpenUrl`: prefer it to `Hyperlink.NavigateUri`).
 - NockMon runs **elevated**: so does your plugin. Users are warned at install; be worthy of it.
 
 ## Versioning

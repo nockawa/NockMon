@@ -1,7 +1,7 @@
 # The Service status plugin (samples/ServiceStatus.NockMon, package NockMon.ServiceStatus), versioned apart from
 # NockMon. Pushing a tag service-status-v<major>.<minor>.<patch> tests and packs it and, once approved on the release
-# environment, publishes it on nuget.org (trusted publishing). Built against the SDK it declares (1.1: users need
-# NockMon 1.2 or later). Pull requests touching it only test, build and pack. Tags must be on main;
+# environment, publishes it on nuget.org (trusted publishing). Built against the SDK it declares (1.2: users need
+# NockMon 1.3 or later). Pull requests touching it only test, build and pack. Tags must be on main;
 # actions are pinned by commit.
 name: Service status plugin
 

@@ -683,10 +683,16 @@ internal sealed class PluginsDialog
     private static TextBlock Secondary(string text) =>
         new() { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brush("TextFillColorSecondaryBrush") };
 
-    private static HyperlinkButton? Link(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            ? new HyperlinkButton { Content = uri.Host + uri.AbsolutePath.TrimEnd('/'), NavigateUri = uri, Padding = new Thickness(0), FontSize = 12 }
-            : null;
+    private static HyperlinkButton? Link(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return null;
+        // Opened as the user, not elevated (NavigateUri would start the browser as administrator).
+        var link = new HyperlinkButton { Content = uri.Host + uri.AbsolutePath.TrimEnd('/'), Padding = new Thickness(0), FontSize = 12 };
+        ToolTipService.SetToolTip(link, uri.AbsoluteUri);
+        link.Click += (_, _) => Browser.Open(uri);
+        return link;
+    }
 
     private static Flyout Confirm(string title, string message, string action, Action confirmed)
     {
